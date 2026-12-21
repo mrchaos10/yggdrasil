@@ -214,7 +214,7 @@ python -m pytest -q</code></pre>
     <li><code>dev</code> adds pytest.</li>
     <li><code>gnn</code> adds torch and numpy for the experimental GNN.</li>
     <li><code>national</code> adds openpyxl (Census 2011 workbook) and pypdf (MoRTH and UDISE+ PDFs). The Bengaluru loaders need only the base install.</li>
-    <li>The handoff expected 5 tests to pass on synthetic fixtures. The test suite now has more test files; the count is not recorded here, so check the output.</li>
+    <li>The test suite now has more test files; the count is not recorded here, so check the output.</li>
   </ul>
 
   <h3>3.4 GPU and CPU-only policy (GTX 1650 Ti thermals)</h3>
@@ -545,7 +545,7 @@ yggdrasil-server              # console script, same as python -m ygg.server</co
     <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
     <tbody>
       <tr><td><code>HTTP Error 403</code> from OpenCity, or <code>needs manual download</code> with "bot check"</td><td>Cloudflare bot check that refuses scripted access.</td><td>Do not bypass it. Run <code>python -m ygg.fetch --links</code>, download in a browser, save into the printed folder, then <code>python -m ygg.build</code>.</td></tr>
-      <tr><td>TLS error or expired certificate (for example kgis.ksrsac.in in the handoff notes)</td><td>The site's certificate is expired or the server resets TLS.</td><td>Do not turn off certificate checks. Report it as blocked, retry later, or use the manual browser route. <code>run_all</code> labels it "TLS error".</td></tr>
+      <tr><td>TLS error or expired certificate (for example kgis.ksrsac.in)</td><td>The site's certificate is expired or the server resets TLS.</td><td>Do not turn off certificate checks. Report it as blocked, retry later, or use the manual browser route. <code>run_all</code> labels it "TLS error".</td></tr>
       <tr><td><code>py -3.12</code> fails, or the venv points at a missing Python313 path</td><td>Stale py launcher or an uninstalled Python. Venv launchers record the Python that created them.</td><td>Run <code>py -0p</code> to list real installs. Use the full path to the 3.12 python.exe, delete <code>.venv</code> and recreate it, then <code>pip install -e ".[dev,gnn,national]"</code> again.</td></tr>
       <tr><td><code>yggdrasil-server</code> or <code>pytest</code> launcher fails after the Python was moved or removed</td><td>Script launchers in <code>.venv\Scripts</code> point at the old interpreter.</td><td>Recreate the venv as above. Check <code>.venv</code> is active (the prompt shows it) before using <code>pip</code>.</td></tr>
       <tr><td>Garbled or failing non-ASCII output, or a UnicodeEncodeError</td><td>Windows console codepage.</td><td>Set <code>PYTHONUTF8=1</code> (section 3.2). <code>run_all</code> already replaces characters the console cannot print.</td></tr>
@@ -584,7 +584,7 @@ yggdrasil-server              # console script, same as python -m ygg.server</co
 </section>
 
 <footer>
-  <p>Source of truth: README.md, Yggdrasil-handoff.txt, docs/graph-model.md, and the code under ygg/. This runbook summarises them and does not add facts. Curated by AI so take it with a pinch of salt.</p>
+  <p>Source of truth: README.md, docs/graph-model.md, and the code under ygg/. This runbook summarises them and does not add facts. Curated by AI so take it with a pinch of salt.</p>
 </footer>
 
 </div>

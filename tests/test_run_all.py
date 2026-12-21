@@ -26,6 +26,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("YGG_DB", str(data / "bengaluru.db"))
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")  # restored at teardown; run_all sets it
     monkeypatch.delenv("DATAGOVIN_API_KEY", raising=False)
+    monkeypatch.delenv("DATAGOVIN_API_KEY_B64", raising=False)
     monkeypatch.setattr(urllib.request, "urlopen", _no_network)
     return data
 
@@ -161,5 +162,6 @@ def test_b64_key_decoded(monkeypatch):
     import base64
     from ygg import fetch
     monkeypatch.delenv("DATAGOVIN_API_KEY", raising=False)
+    monkeypatch.delenv("DATAGOVIN_API_KEY_B64", raising=False)
     monkeypatch.setenv("DATAGOVIN_API_KEY_B64", base64.b64encode(b"dummy-key").decode())
     assert fetch.get_datagovin_key() == "dummy-key"
