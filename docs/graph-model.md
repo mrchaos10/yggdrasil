@@ -1,5 +1,43 @@
 # Yggdrasil graph model
 
+## At a glance
+
+Node types, relations and counts from the 2026-12-21 build (`data/bengaluru.db`). Dashed items have a loader but no data in this build.
+
+```mermaid
+graph LR
+  state["state: 36"]
+  district["district: 640"]
+  city["city: 27"]
+  aqi["aqi_station: 572"]
+  ward["ward: 369"]
+  corporation["corporation: 5"]
+  zone["zone: 10"]
+  rain["rain_gauge: 401 (no edges, no coordinates)"]
+  weather["weather_station: 53 (no edges, no coordinates)"]
+  drain["drain: 0 (no data yet)"]
+  event["event: 0 (no data yet)"]
+  school["school: 0 (no data yet)"]
+  police["police_station: 0 (no data yet)"]
+  health["health_centre: 0 (no data yet)"]
+  district -->|"LOCATED_IN 640"| state
+  city -->|"LOCATED_IN 27"| state
+  city -->|"LOCATED_IN 21"| district
+  aqi -->|"LOCATED_IN 380"| state
+  aqi -->|"LOCATED_IN 192"| city
+  aqi -->|"LOCATED_IN 8"| ward
+  ward -->|"LOCATED_IN 369"| corporation
+  ward -->|"LOCATED_IN 369"| zone
+  ward -->|"ADJACENT_TO 1,090 pairs"| ward
+  drain -.->|"CROSSES"| ward
+  event -.->|"OCCURRED_IN"| ward
+  school -.->|"LOCATED_IN"| ward
+  police -.->|"LOCATED_IN"| ward
+  health -.->|"LOCATED_IN"| ward
+```
+
+Interactive view: [`docs/graph.html`](graph.html) has a Schema tab (this diagram, with metrics, units and source datasets per type) and a Bengaluru wards tab (369 wards, 1,090 adjacency pairs, coloured by corporation, with search, zoom and neighbour highlighting). GitHub shows HTML files as source code, so download the file or open it locally in a browser. It is regenerated with `python tools/make_graph_html.py`.
+
 This document describes the SQLite property graph written by `python -m ygg.build` (default output `data/bengaluru.db`, or the path in `YGG_DB`). It covers node types, edge types, id conventions, metric names with units, periods and sources, the counts from a fresh build, and the status of every dataset in the catalogue.
 
 Counts below come from a fresh build on 2026-12-21 into a new temporary database (`YGG_DB` pointed at a new file), using the 2026-12-21 raw files in `data/raw/`.
@@ -180,35 +218,35 @@ Every dataset in `ygg/catalog.py` is listed below with one of these statuses:
 | gba_wards_2025 | GBA wards (369), final delimitation Nov-Dec 2025 | bengaluru | loaded | loaded: wards (KML), population per ward (2011). population_by_ac PDFs held, not modelled |
 | gba_corporations_2025 | GBA five corporations and 10 zones (2025) | bengaluru | loaded | loaded: corporations |
 | gba_zones_2025 | GBA zones 2025 (each corporation split into 2 zones) | bengaluru | loaded | loaded: zones |
-| gba_ward_reservations_2026 | GBA ward-wise reservations 2026 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| stormwater_drains | Stormwater drains (primary, secondary, tertiary) 2022 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| groundwater_outlook_2025 | Groundwater outlook of Bengaluru (Apr 2025 projections) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| karnataka_groundwater_2024 | Dynamic ground water resources of Karnataka 2024 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
+| gba_ward_reservations_2026 | GBA ward-wise reservations 2026 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| stormwater_drains | Stormwater drains (primary, secondary, tertiary) 2022 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| groundwater_outlook_2025 | Groundwater outlook of Bengaluru (Apr 2025 projections) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| karnataka_groundwater_2024 | Dynamic ground water resources of Karnataka 2024 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
 | cwc_reservoirs | Daily reservoir levels (CWC) | india | not obtainable | blocked: needs a data.gov.in API key (DATAGOVIN_API_KEY not set here) |
-| tree_census | BBMP tree census (≈6.8 lakh trees, Jul 2025) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
+| tree_census | BBMP tree census (≈6.8 lakh trees, Jul 2025) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
 | cpcb_aqi | Real-time National Air Quality Index stations (Bengaluru) | bengaluru | loaded | loaded: aqi_station nodes (Bengaluru), aqi:<pollutant> metrics |
-| forest_tree_cutting_notices | Forest Department public notices for tree felling | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| police_stations | Police station locations, Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| police_outposts | Police outpost locations, Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| traffic_police_stations | Traffic police station locations, Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| road_crashes | Road crashes by traffic police station (2018-2024) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| traffic_violations | Traffic violation cases and fines (2011-2023) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| karnataka_crime | Karnataka crime data 2024/2025 (aggregate statistics) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| bbmp_grievances | BBMP Sahaaya grievances 2020-2025 (ward level) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| bbmp_budget | BBMP budgets 2016-17 to 2025-26 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| bbmp_property_tax | BBMP property tax collections FY2016-2019 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| bbmp_toilets | BBMP public toilets | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| udise_2024_25 | UDISE+ school profiles and facilities, Bengaluru Urban 2024-25 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| bbmp_schools | BBMP-run schools | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| public_health_centres | Urban public health centres (UPHCs), Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| births_deaths | Annual births and deaths, Bengaluru Urban 2001-2022 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| slums | Slums in Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
+| forest_tree_cutting_notices | Forest Department public notices for tree felling | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| police_stations | Police station locations, Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| police_outposts | Police outpost locations, Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| traffic_police_stations | Traffic police station locations, Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| road_crashes | Road crashes by traffic police station (2018-2024) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| traffic_violations | Traffic violation cases and fines (2011-2023) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| karnataka_crime | Karnataka crime data 2024/2025 (aggregate statistics) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| bbmp_grievances | BBMP Sahaaya grievances 2020-2025 (ward level) | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| bbmp_budget | BBMP budgets 2016-17 to 2025-26 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| bbmp_property_tax | BBMP property tax collections FY2016-2019 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| bbmp_toilets | BBMP public toilets | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| udise_2024_25 | UDISE+ school profiles and facilities, Bengaluru Urban 2024-25 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| bbmp_schools | BBMP-run schools | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| public_health_centres | Urban public health centres (UPHCs), Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| births_deaths | Annual births and deaths, Bengaluru Urban 2001-2022 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| slums | Slums in Bengaluru Urban | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
 | bmtc_bmrcl_gtfs | BMTC bus and Namma Metro GTFS | bengaluru | not obtainable | no official download URL published yet (catalogue note) |
 | vahan_rto | RTO-wise vehicle registrations (Bengaluru RTOs) | bengaluru | not obtainable | dashboard only, no bulk download |
-| aviation_traffic | Bengaluru airport traffic since 2015 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| ctttp | Comprehensive Traffic and Transportation Plan for Bengaluru | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| bescom_ev | BESCOM EV chargers and consumption 2020-23 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
-| karnataka_rainfall | Annual rainfall by district, taluk and hobli | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed, per the handoff |
+| aviation_traffic | Bengaluru airport traffic since 2015 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| ctttp | Comprehensive Traffic and Transportation Plan for Bengaluru | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| bescom_ev | BESCOM EV chargers and consumption 2020-23 | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
+| karnataka_rainfall | Annual rainfall by district, taluk and hobli | bengaluru | not obtainable | blocked: OpenCity returns 403 (Cloudflare bot check); not bypassed |
 | ksndmc_rainfall | KSNDMC daily rainfall by taluk/hobli rain gauge (Karnataka) | bengaluru | loaded | loaded: rain_gauge nodes (Bengaluru districts), rain_mm per day |
 | ksndmc_weather | KSNDMC daily weather by station (temperature, humidity, wind) | bengaluru | loaded | loaded: weather_station nodes (Bengaluru districts), tmax/tmin per day |
 | cpcb_aqi_india | Real-time National Air Quality Index, all stations (CPCB) | india | loaded | loaded: aqi_station nodes (all India), linked to registry cities or states |
@@ -242,6 +280,6 @@ Excluded by policy (recorded in `ygg/catalog.py`):
 
 ### Not obtainable, stated plainly
 
-- **Drains, police stations and outposts, traffic police stations, road crashes, schools (Bengaluru profiles), health centres, tree census, BBMP grievances**: these are OpenCity-hosted. OpenCity returns 403 (Cloudflare bot check) to this client. The handoff says not to bypass it, and this build does not. Their loaders exist, so they will load once the files are placed in `data/raw/<dataset>/` by hand.
+- **Drains, police stations and outposts, traffic police stations, road crashes, schools (Bengaluru profiles), health centres, tree census, BBMP grievances**: these are OpenCity-hosted. OpenCity returns 403 (Cloudflare bot check) to this client. The project policy is not to bypass it, and this build does not. Their loaders exist, so they will load once the files are placed in `data/raw/<dataset>/` by hand.
 - **data.gov.in datasets**: `cwc_reservoirs` needs a data.gov.in API key (`DATAGOVIN_API_KEY`) and has no loader or file. The CPCB feeds (`cpcb_aqi`, `cpcb_aqi_india`) are loaded from the files already in `data/raw/`; fetching them again needs the key.
 - **Public datasets beyond this catalogue have not been surveyed.** The catalogue is the list the project set up; other government or open datasets for Bengaluru or India are not in the graph and have not been checked for availability or licence.

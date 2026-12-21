@@ -59,6 +59,8 @@ BESCOM EV, aviation, CTTP…) is listed for discovery and needs a loader to join
 Stored in SQLite (`nodes`, `edges`, `metrics`, `datasets`), geometry as WKT in WGS84.
 Metrics carry a `period` (e.g. `population/2011`, `trees/2025-07`, `grievances/2023`).
 
+A self-contained viewer of the schema and the Bengaluru ward graph is in `docs/graph.html`. Regenerate it with `python tools/make_graph_html.py`. GitHub shows HTML as source, so download the file or open it locally.
+
 ## Run it
 
 ```bash
