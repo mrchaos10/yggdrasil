@@ -1,4 +1,4 @@
-"""News-derived events: the benchmark labels for open-GNN predictions.
+"""News-derived events: the benchmark labels for Yggdrasil predictions.
 
 Pipeline
   1. collect  : article metadata (title, URL, date, outlet) from GDELT and optional RSS feeds.
@@ -30,7 +30,7 @@ from pathlib import Path
 from .store import Graph, norm
 
 GDELT_DOC = "https://api.gdeltproject.org/api/v2/doc/doc"
-UA = {"User-Agent": "open-gnn/0.1 (+open data research)"}
+UA = {"User-Agent": "yggdrasil-graph/0.1 (+open data research)"}
 
 # Event lexicon. Patterns run on the headline (lower-cased). Order matters: first match wins.
 EVENT_TYPES: dict[str, list[str]] = {
@@ -304,7 +304,7 @@ def run(db_path: str, start: dt.date, end: dt.date, rss: dict[str, str] | None =
     g = Graph(db_path)
     wards = [(r["id"], r["name"]) for r in g.nodes("ward")]
     if not wards:
-        raise RuntimeError("Load wards first (python -m opengnn.build)")
+        raise RuntimeError("Load wards first (python -m ygg.build)")
     gaz = Gazetteer(wards)
     articles: list[Article] = []
     if cache and cache.exists():
@@ -333,10 +333,10 @@ def run(db_path: str, start: dt.date, end: dt.date, rss: dict[str, str] | None =
 
 def main(argv: list[str]) -> int:
     import os
-    db = os.environ.get("OPENGNN_DB", "data/bengaluru.db")
+    db = os.environ.get("YGG_DB", "data/bengaluru.db")
     end = dt.date.today()
     start = end - dt.timedelta(days=int(argv[0]) if argv else 365)
-    cache = Path(os.environ.get("OPENGNN_DATA", "data")) / "raw" / "news" / f"articles-{start}-{end}.json"
+    cache = Path(os.environ.get("YGG_DATA", "data")) / "raw" / "news" / f"articles-{start}-{end}.json"
     print(json.dumps(run(db, start, end, cache=cache), indent=2))
     return 0
 

@@ -21,7 +21,7 @@ from .catalog import CATALOG, Dataset
 from .readers import read_csv, read_kml, pick
 from .store import Graph, norm, slug, to_metres
 
-DATA = Path(os.environ.get("OPENGNN_DATA", "data"))
+DATA = Path(os.environ.get("YGG_DATA", "data"))
 RAW = DATA / "raw"
 
 WARD_NAME = ("Ward Name", "ward_name", "WARD_NAME", "Ward_Name", "name", "Name", "ward")
@@ -372,7 +372,7 @@ def build(db_path: str | Path, only: set[str] | None = None) -> dict[str, str]:
 
 
 def main(argv):
-    db = os.environ.get("OPENGNN_DB", str(DATA / "bengaluru.db"))
+    db = os.environ.get("YGG_DB", str(DATA / "bengaluru.db"))
     report = build(db, set(argv) or None)
     for k, v in report.items():
         print(f"{k:28s} {v}")

@@ -54,10 +54,10 @@ def make_fixtures(root: Path):
 
 def test_build_and_tools(tmp_path, monkeypatch):
     make_fixtures(tmp_path)
-    monkeypatch.setenv("OPENGNN_DATA", str(tmp_path))
-    monkeypatch.setenv("OPENGNN_DB", str(tmp_path / "bengaluru.db"))
-    import opengnn.build as build
-    import opengnn.server as server
+    monkeypatch.setenv("YGG_DATA", str(tmp_path))
+    monkeypatch.setenv("YGG_DB", str(tmp_path / "bengaluru.db"))
+    import ygg.build as build
+    import ygg.server as server
     importlib.reload(build)
     importlib.reload(server)
 

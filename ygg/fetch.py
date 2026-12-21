@@ -18,9 +18,9 @@ from .catalog import CATALOG, Dataset
 
 OPENCITY_API = "https://data.opencity.in/api/3/action/"
 DATAGOVIN_API = "https://api.data.gov.in/resource/"
-UA = {"User-Agent": "open-gnn/0.1 (+open data research)"}
+UA = {"User-Agent": "yggdrasil-graph/0.1 (+open data research)"}
 
-RAW = Path(os.environ.get("OPENGNN_DATA", "data")) / "raw"
+RAW = Path(os.environ.get("YGG_DATA", "data")) / "raw"
 
 
 def _get_json(url: str) -> dict:
@@ -134,7 +134,7 @@ def print_links() -> None:
             print(f"[{ds.id}] {ds.title}\n  page: {page}\n  save to: {RAW / ds.id}/{pick}\n")
         elif ds.host == "datagovin":
             print(f"[{ds.id}] {ds.title}\n  automatic: export DATAGOVIN_API_KEY=... then "
-                  f"python -m opengnn.fetch {ds.id}\n")
+                  f"python -m ygg.fetch {ds.id}\n")
 
 
 def main(argv: list[str]) -> int:

@@ -1,10 +1,10 @@
 import datetime as dt
 import json
 
-from opengnn.benchmark import Row, calibration, evaluate, weighted_auc, zone_holdout
-from opengnn.events import (Article, Gazetteer, classify, dedupe, extract, label_weight,
+from ygg.benchmark import Row, calibration, evaluate, weighted_auc, zone_holdout
+from ygg.events import (Article, Gazetteer, classify, dedupe, extract, label_weight,
                             parse_gdelt, store_events, coverage)
-from opengnn.store import Graph
+from ygg.store import Graph
 from shapely.geometry import box
 
 GDELT_SAMPLE = json.dumps({"articles": [
