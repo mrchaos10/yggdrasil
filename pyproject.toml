@@ -1,0 +1,21 @@
+[project]
+name = "bengaluru-graph"
+version = "0.1.0"
+description = "Bengaluru knowledge graph from government open data, served over MCP"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["mcp>=2.3", "shapely>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+blrgraph-server = "blrgraph.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["blrgraph"]
