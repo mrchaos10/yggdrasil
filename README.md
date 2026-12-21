@@ -65,10 +65,10 @@ Metrics carry a `period` (e.g. `population/2011`, `trees/2025-07`, `grievances/2
 python -m venv .venv && source .venv/bin/activate
 pip install -e .
 
-python -m ygg.fetch                  # download loaded datasets from OpenCity / data.gov.in
+python -m ygg.fetch                    # download loaded datasets from OpenCity / data.gov.in
 export DATAGOVIN_API_KEY=...              # optional: free key from data.gov.in for CPCB AQI
-python -m ygg.fetch cpcb_aqi         # run hourly (cron) to build AQI history
-python -m ygg.build                  # builds data/bengaluru.db and prints a load report
+python -m ygg.fetch cpcb_aqi    # run hourly (cron) to build AQI history
+python -m ygg.build                    # builds data/bengaluru.db and prints a load report
 python -m pytest -q                       # synthetic end-to-end test
 ```
 
@@ -126,7 +126,7 @@ Claude Desktop (`claude_desktop_config.json`) or Claude Code (`claude mcp add`):
    cover heavily are down-weighted so models don't learn "floods happen where journalists live".
 
 ```bash
-python -m ygg.events 365      # last 365 days of news -> event nodes in the graph
+python -m ygg.events 365    # last 365 days of news -> event nodes in the graph
 ```
 
 `ygg.benchmark.evaluate()` scores predictions (ward, month, probability) against those labels:
