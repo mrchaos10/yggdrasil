@@ -76,6 +76,13 @@ If `fetch` reports `HTTP Error 403` for OpenCity datasets, the portal is showing
 check to scripts. Run `python -m ygg.fetch --links`, download each file in your browser
 and save it into the folder printed next to it, then run `build` as usual.
 
+To run everything in one go (status, fetch, build, news events, GNN training), use
+`python -m ygg.run_all` (or `yggdrasil-run`). It prints a status table of which datasets are
+present, tries automatic downloads, and reports anything that needs a manual download instead
+of bypassing it. Each stage is done, skipped with a reason, or blocked. Options: `--city bengaluru`,
+`--cutoff YYYY-MM` (default: 3 months before the latest event), `--skip-fetch`. Exit code is 1
+when a stage is blocked. It runs on CPU only.
+
 The build report says how many rows matched and which ward names did not (government files
 rename columns and wards between releases; loaders accept several column spellings).
 
@@ -136,6 +143,16 @@ doesn't beat the baseline, is badly calibrated, is uneven across zones, or whose
 scored more than three times (each scoring is logged, so tuning on the test set shows up).
 `zone_holdout()` holds out whole zones for spatial validation.
 
+## India expansion
+
+Yggdrasil is being generalised from Bengaluru to all of India. Honest status:
+
+- **Only Bengaluru has ward-level government data loaded.** Every other city is a registry entry.
+- `ygg/cities.py` is a curated registry: Bengaluru (default) plus 26 major cities, and all 28 states and 8 union territories. Names and approximate centre coordinates are hand-entered. This is not a government dataset, and the graph marks these nodes `{"kind": "registry"}` with provenance `registry`.
+- India-wide sources (CPCB national AQI, CWC reservoirs, IMD rainfall, Census 2011, UDISE+ national, NFHS, LGD, Bhuvan boundaries, India-WRIS groundwater, MoRTH road accidents, AMRUT/Smart Cities) are catalogued with `scope="india"` and `load=""`. They have no loader yet, and no resource ids or URLs were invented for them.
+- News search terms come from the city registry: `python -m ygg.events --print-queries --city delhi`. News events need ward data, so they run only for Bengaluru today.
+- MCP: `list_cities` shows each city and whether ward data is loaded.
+
 ## Storage
 
 The graph is a property graph in **SQLite**: `nodes` (with WKT geometry and a bounding box),
@@ -160,6 +177,26 @@ Planned, in order of how well the public data supports them:
 Out of scope: tsunami or earthquake prediction (Bengaluru is inland; official warnings come from
 INCOIS and NCS) and any official-sounding alert. Model outputs will always carry the AI disclaimer
 above and point to IMD, KSNDMC and GBA for real warnings.
+
+## GNN (experimental)
+
+`ygg/gnn.py` is an early graph neural network for ward-level waterlogging risk. Install its optional
+dependencies with `pip install -e ".[gnn]"` (torch and numpy; no torch_geometric).
+
+- **Honest status:** only validated on synthetic fixtures in `tests/test_gnn.py`. There are **no real
+  results yet**. It has not been trained on real Bengaluru data, and no accuracy claim is made.
+- **Bar to ship:** it must beat the persistence baseline ("same month last year") in `ygg.benchmark`,
+  be calibrated (ECE under 0.10), and hold up on the held-out test periods. Otherwise it does not ship.
+- **Hardware:** CPU only. The GPU on the development laptop (GTX 1650 Ti, 4 GB) has had thermal problems,
+  so nothing calls CUDA. Threads are capped at `min(4, cpu_count // 2)`, and the graph (about 370 wards
+  for Bengaluru) is small, so training is short.
+- **Leakage rules:** inputs for period P use only labels and grievances from periods strictly before P.
+  The month enters as sin/cos, and the lagged label is the same month one year earlier. Temporal split:
+  train periods before the cutoff, test periods from it on. Early stopping and Platt calibration use the
+  last slice of the train periods, never the test set.
+- **Run:** `python -m ygg.gnn train --db data/bengaluru.db --cutoff 2025-01`. It refuses to run if the
+  database has no event nodes. The report is printed once and appended to `data/benchmark_log.jsonl`.
+- Outputs carry the disclaimer: curated by AI so take it with a pinch of salt.
 
 ## Licence
 

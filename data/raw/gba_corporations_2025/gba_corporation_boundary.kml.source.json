@@ -1,0 +1,7 @@
+{"dataset_url": "https://gba.karnataka.gov.in/gba-corporations-delimitation-2025/index.html",
+ "request_url": "https://gisapi.bbmp.gov.in/gba-naksha-api/api/wms/gba_boundary/wms?service=WFS&version=1.0.0&request=GetFeature&typeName=gba_boundary:gba_corporation_boundary&outputFormat=application/vnd.google-earth.kml+xml&srsName=EPSG:4326",
+ "publisher": "Greater Bengaluru Authority (GBA), Government of Karnataka",
+ "retrieved_utc": "2026-12-21T14:28:36Z",
+ "licence": "Not stated on the source page; check with the publisher before redistribution",
+ "method": "OGC WFS GetFeature (anonymous, public endpoint used by the GBA Naksha map viewer)",
+ "file": "gba_corporation_boundary.kml"}

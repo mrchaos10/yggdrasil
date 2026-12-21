@@ -27,6 +27,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .cities import City, default_city
 from .store import Graph, norm
 
 GDELT_DOC = "https://api.gdeltproject.org/api/v2/doc/doc"
@@ -43,13 +44,30 @@ EVENT_TYPES: dict[str, list[str]] = {
 }
 _COMPILED = {k: [re.compile(p, re.I) for p in v] for k, v in EVENT_TYPES.items()}
 
-GDELT_QUERIES = {
-    "waterlogging": '(Bengaluru OR Bangalore) (waterlogging OR flood OR flooded OR inundated)',
-    "tree_fall": '(Bengaluru OR Bangalore) ("tree fall" OR uprooted OR "tree fell")',
-    "air_quality": '(Bengaluru OR Bangalore) ("air quality" OR AQI OR pollution)',
-    "heat": '(Bengaluru OR Bangalore) (heatwave OR "heat wave" OR hottest)',
-    "water_shortage": '(Bengaluru OR Bangalore) ("water crisis" OR "water shortage" OR tanker)',
+# Event-side terms per type; the place part comes from the City's news_terms.
+GDELT_EVENT_TERMS = {
+    "waterlogging": '(waterlogging OR flood OR flooded OR inundated)',
+    "tree_fall": '("tree fall" OR uprooted OR "tree fell")',
+    "air_quality": '("air quality" OR AQI OR pollution)',
+    "heat": '(heatwave OR "heat wave" OR hottest)',
+    "water_shortage": '("water crisis" OR "water shortage" OR tanker)',
 }
+
+
+def city_place_clause(city: City) -> str:
+    """(Bengaluru OR Bangalore) style clause from a city's news terms."""
+    terms = [f'"{t}"' if " " in t else t for t in city.news_terms]
+    return f"({' OR '.join(terms)})" if len(terms) > 1 else terms[0]
+
+
+def gdelt_queries(city: City | None = None) -> dict[str, str]:
+    """GDELT query per event type for a city. Default city is Bengaluru (unchanged output)."""
+    city = city or default_city()
+    place = city_place_clause(city)
+    return {etype: f"{place} {terms}" for etype, terms in GDELT_EVENT_TERMS.items()}
+
+
+GDELT_QUERIES = gdelt_queries(default_city())
 
 # Official signals that corroborate an event type in the same ward and month.
 OFFICIAL_SIGNALS = {
@@ -130,16 +148,17 @@ def parse_gdelt(payload: bytes | str) -> list[Article]:
 
 
 def fetch_gdelt(start: dt.date, end: dt.date, throttle: Throttle | None = None,
-                types: list[str] | None = None) -> list[Article]:
+                types: list[str] | None = None, city: City | None = None) -> list[Article]:
     """GDELT returns at most 250 articles per query, so walk the period in 30-day windows."""
     throttle = throttle or Throttle()
+    queries = gdelt_queries(city)
     out: list[Article] = []
-    for etype in types or list(GDELT_QUERIES):
+    for etype in types or list(queries):
         cur = start
         while cur < end:
             nxt = min(cur + dt.timedelta(days=30), end)
             q = urllib.parse.urlencode({
-                "query": GDELT_QUERIES[etype], "mode": "artlist", "format": "json", "maxrecords": "250",
+                "query": queries[etype], "mode": "artlist", "format": "json", "maxrecords": "250",
                 "startdatetime": cur.strftime("%Y%m%d000000"), "enddatetime": nxt.strftime("%Y%m%d235959")})
             out.extend(parse_gdelt(_get(f"{GDELT_DOC}?{q}", throttle)))
             cur = nxt + dt.timedelta(days=1)
@@ -300,7 +319,12 @@ def ward_month_labels(con: sqlite3.Connection, etype: str) -> dict[tuple[str, st
 
 
 def run(db_path: str, start: dt.date, end: dt.date, rss: dict[str, str] | None = None,
-        cache: Path | None = None) -> dict:
+        cache: Path | None = None, city: City | None = None) -> dict:
+    city = city or default_city()
+    if city.id != default_city().id:
+        # Only Bengaluru has ward-level data, and events are placed by ward name.
+        raise RuntimeError(f"News events need ward-level data; none is loaded for {city.name}. "
+                           "Only Bengaluru has wards so far (use --print-queries to see the search terms).")
     g = Graph(db_path)
     wards = [(r["id"], r["name"]) for r in g.nodes("ward")]
     if not wards:
@@ -312,7 +336,7 @@ def run(db_path: str, start: dt.date, end: dt.date, rss: dict[str, str] | None =
                             a.get("language", ""), a.get("source", "gdelt"))
                     for a in json.loads(cache.read_text())]
     else:
-        articles = fetch_gdelt(start, end)
+        articles = fetch_gdelt(start, end, city=city)
         for outlet, url in (rss or {}).items():
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
@@ -332,12 +356,28 @@ def run(db_path: str, start: dt.date, end: dt.date, rss: dict[str, str] | None =
 
 
 def main(argv: list[str]) -> int:
+    """python -m ygg.events [DAYS] [--city ID] [--print-queries]"""
+    import argparse
     import os
+
+    from .cities import get_city
+
+    ap = argparse.ArgumentParser(prog="python -m ygg.events")
+    ap.add_argument("days", nargs="?", type=int, default=365)
+    ap.add_argument("--city", default=default_city().id, help="city id from ygg.cities (default bengaluru)")
+    ap.add_argument("--print-queries", action="store_true", help="print the GDELT queries and exit")
+    args = ap.parse_args(argv)
+    city = get_city(args.city)
+    if args.print_queries:
+        print(json.dumps(gdelt_queries(city), indent=2))
+        return 0
     db = os.environ.get("YGG_DB", "data/bengaluru.db")
     end = dt.date.today()
-    start = end - dt.timedelta(days=int(argv[0]) if argv else 365)
-    cache = Path(os.environ.get("YGG_DATA", "data")) / "raw" / "news" / f"articles-{start}-{end}.json"
-    print(json.dumps(run(db, start, end, cache=cache), indent=2))
+    start = end - dt.timedelta(days=args.days)
+    # Bengaluru keeps the original cache filename; other cities get a city prefix.
+    tag = "" if city.id == default_city().id else f"{city.id}-"
+    cache = Path(os.environ.get("YGG_DATA", "data")) / "raw" / "news" / f"articles-{tag}{start}-{end}.json"
+    print(json.dumps(run(db, start, end, cache=cache, city=city), indent=2))
     return 0
 
 

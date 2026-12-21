@@ -9,9 +9,12 @@ dependencies = ["mcp>=2.3", "shapely>=2.0"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+gnn = ["torch", "numpy"]
+national = ["openpyxl", "pypdf"]  # Census 2011 workbook and MoRTH / UDISE PDF loaders
 
 [project.scripts]
 yggdrasil-server = "ygg.server:main"
+yggdrasil-run = "ygg.run_all:main"
 
 [build-system]
 requires = ["setuptools>=68"]

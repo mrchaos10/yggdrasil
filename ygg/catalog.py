@@ -30,6 +30,7 @@ class Dataset:
     load: str = ""  # loader name in build.py; empty = catalogue only
     notes: str = ""
     search: str = ""  # fallback CKAN search text if the slug changes
+    scope: str = "bengaluru"  # "bengaluru" or "india" (national or multi-city source)
 
 
 CATALOG: list[Dataset] = [
@@ -77,7 +78,8 @@ CATALOG: list[Dataset] = [
     Dataset(
         "cwc_reservoirs", "Daily reservoir levels (CWC)", "Central Water Commission",
         "datagovin", "", "water", "API/CSV", "Open Government License - India",
-        notes="Needs data.gov.in key; includes reservoirs supplying Bengaluru (KRS, Kabini, Harangi)."),
+        notes="Needs data.gov.in key; includes reservoirs supplying Bengaluru (KRS, Kabini, Harangi).",
+        scope="india"),
 
     # ---------------- Environment ----------------
     Dataset(
@@ -192,7 +194,70 @@ CATALOG: list[Dataset] = [
         "karnataka_rainfall", "Annual rainfall by district, taluk and hobli",
         "Karnataka State Natural Disaster Monitoring Centre", "opencity", "", "climate", "CSV",
         "Public Domain", search="Karnataka Annual Rainfall Districts Taluks Hoblis"),
+    Dataset(
+        "ksndmc_rainfall", "KSNDMC daily rainfall by taluk/hobli rain gauge (Karnataka)",
+        "Karnataka State Natural Disaster Monitoring Centre", "official", "", "climate", "JSON",
+        "not stated on site", load="ksndmc_rainfall",
+        notes="Public AJAX endpoint behind the KSNDMC Daily Report page; no coordinates. "
+              "Loaded for Bengaluru districts only, as rain_gauge nodes with daily rain_mm."),
+    Dataset(
+        "ksndmc_weather", "KSNDMC daily weather by station (temperature, humidity, wind)",
+        "Karnataka State Natural Disaster Monitoring Centre", "official", "", "climate", "JSON",
+        "not stated on site", load="ksndmc_weather",
+        notes="Public endpoint behind the KSNDMC Daily Report page; station names only, no coordinates. "
+              "Loaded for Bengaluru districts only, as weather_station nodes with daily tmax and tmin."),
 ]
+
+# ---------------- India-wide (catalogue only, scope="india") ----------------
+# These have no loader yet. No resource ids or URLs are invented: they are
+# located by search text. licence is left as "check source" where not verified.
+INDIA_CATALOG: list[Dataset] = [
+    Dataset(
+        "cpcb_aqi_india", "Real-time National Air Quality Index, all stations (CPCB)",
+        "Central Pollution Control Board", "datagovin",
+        "3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69", "environment", "API (JSON)",
+        "Open Government License - India", load="aqi_india", scope="india",
+        notes="Same feed as cpcb_aqi but without the Bengaluru filter. Set DATAGOVIN_API_KEY. "
+              "Loaded without wards: stations link to registry cities or states."),
+    Dataset(
+        "imd_district_rainfall", "IMD district-wise rainfall", "India Meteorological Department (MoES)",
+        "official", "", "climate", "CSV/PDF", "Check source licence", scope="india",
+        search="IMD district wise rainfall"),
+    Dataset(
+        "census_2011_district_town", "Census 2011 district and town tables (Primary Census Abstract)",
+        "Office of the Registrar General and Census Commissioner, India", "official", "", "demographics",
+        "PDF/XLS", "Check source licence", scope="india", load="census_districts", search="Census 2011 Primary Census Abstract"),
+    Dataset(
+        "udise_plus_national", "UDISE+ school profiles, national", "Ministry of Education (UDISE+)",
+        "official", "", "education", "CSV/PDF", "Check source licence", scope="india", load="udise_states",
+        search="UDISE+ school profile"),
+    Dataset(
+        "nfhs_district_factsheets", "NFHS district fact sheets", "Ministry of Health and Family Welfare (NFHS, implemented by IIPS)",
+        "official", "", "health", "PDF/XLS", "Check source licence", scope="india",
+        search="NFHS district fact sheets"),
+    Dataset(
+        "lgd_directory", "Local Government Directory: states, districts, sub-districts",
+        "Ministry of Panchayati Raj (Local Government Directory)", "official", "", "boundaries",
+        "CSV/XLS", "Check source licence", scope="india", load="lgd_states", search="Local Government Directory LGD"),
+    Dataset(
+        "bhuvan_admin_boundaries", "Administrative boundaries (states, districts) via Bhuvan",
+        "ISRO Bhuvan / Survey of India", "official", "", "boundaries", "Shapefile/KML",
+        "Check source licence", scope="india", search="Bhuvan administrative boundaries"),
+    Dataset(
+        "india_wris_groundwater", "Ground water level and quality (India-WRIS)",
+        "Ministry of Jal Shakti (India-WRIS / Central Ground Water Board)", "official", "", "water",
+        "CSV/Portal", "Check source licence", scope="india", search="India WRIS ground water level"),
+    Dataset(
+        "morth_road_accidents", "Road accidents in India (annual MoRTH report)",
+        "Ministry of Road Transport and Highways", "official", "", "safety", "PDF/XLS",
+        "Check source licence", scope="india", load="morth_states", search="Road Accidents in India MoRTH"),
+    Dataset(
+        "amrut_smart_cities", "AMRUT and Smart Cities Mission city data",
+        "Ministry of Housing and Urban Affairs", "official", "", "civic", "Portal/PDF",
+        "Check source licence", scope="india", search="AMRUT Smart Cities Mission city data"),
+]
+
+CATALOG += INDIA_CATALOG
 
 EXCLUDED = [
     ("Lakes and streams map (ATREE)", "Prepared by ATREE, a research NGO, not a government body."),

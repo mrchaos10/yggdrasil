@@ -1,0 +1,10 @@
+{
+  "dataset_id": "morth_road_accidents",
+  "file": "RA2023.pdf",
+  "url": "https://morth.gov.in/backend/documents/uploaded/Road-Accident-in-India-2023-Publications.pdf",
+  "publisher": "Ministry of Road Transport and Highways (Transport Research Wing)",
+  "retrieved_utc": "2026-12-21T14:16:07Z",
+  "licence": "check source (Government of India publication)",
+  "bytes": 8596105,
+  "user_agent": "yggdrasil-graph/0.1"
+}

@@ -1,0 +1,12 @@
+{
+ "dataset_id": "ksndmc_rainfall",
+ "title": "KSNDMC daily rainfall by taluk/hobli rain gauge (Karnataka)",
+ "url": "https://www.ksndmc.org/kn/DailyReport/getRainFallReport?drpVal=09",
+ "publisher": "Karnataka State Natural Disaster Monitoring Centre (KSNDMC), Government of Karnataka",
+ "source_page": "https://www.ksndmc.org/kn/DailyReport/getDailyReport",
+ "retrieved_utc": "20261221T143153Z",
+ "licence": "not stated on site (government open data; verify before redistribution)",
+ "district_code": "09",
+ "rows": 124,
+ "note": "Public AJAX endpoint used by the site's own Daily Report page; no login."
+}

@@ -17,13 +17,18 @@ from mcp.server.mcpserver import MCPServer
 from shapely.geometry import Point
 
 from .catalog import CATALOG, EXCLUDED
+from .cities import CITIES, STATES, default_city
 from .store import haversine_m, norm, to_metres
 from shapely import wkt as shapely_wkt
 
 DB = os.environ.get("YGG_DB", str(Path(os.environ.get("YGG_DATA", "data")) / "bengaluru.db"))
 
-INSTRUCTIONS = """Bengaluru open-data graph built only from government-published datasets
-(GBA/BBMP, KSRSAC, Karnataka State Police, Bengaluru Traffic Police, CPCB, UDISE+...).
+INSTRUCTIONS = f"""Open-data graph built only from government-published datasets. Default city is
+Bengaluru (GBA/BBMP, KSRSAC, Karnataka State Police, Bengaluru Traffic Police, CPCB, UDISE+...).
+Scope is India: a registry of {len(CITIES)} Indian cities (Bengaluru plus {len(CITIES)-1} major cities) and all {len(STATES)} states/UTs is included (use
+list_cities). Only Bengaluru has ward-level government data loaded so far; other cities are
+registry entries awaiting government datasets, so do not assume ward data for them.
+Registry nodes (city, state) are curated names and approximate centres, not government data.
 Node types: ward, corporation, zone, drain, police_station, police_outpost,
 traffic_police_station, school, health_centre, aqi_station, event (news-derived incident).
 Edges: LOCATED_IN (thing -> ward -> zone/corporation), CROSSES (drain -> ward),
@@ -60,6 +65,11 @@ def _resolve_ward(con, ward: str):
     row = con.execute("SELECT * FROM nodes WHERE type='ward' AND (id=? OR id=?)", (w, f"ward:{w}")).fetchone()
     if row:
         return row
+    # Ward numbers repeat across the five corporations: a bare number resolves only when unique.
+    rows = con.execute("SELECT * FROM nodes WHERE type='ward' AND json_extract(props,'$.ward_no')=? LIMIT 2",
+                       (w,)).fetchall()
+    if len(rows) == 1:
+        return rows[0]
     row = con.execute("SELECT * FROM nodes WHERE type='ward' AND norm_name=?", (norm(w),)).fetchone()
     if row:
         return row
@@ -89,6 +99,37 @@ def list_datasets(theme: str = "") -> dict:
                     "loaded_at": rec.get("loaded_at"), "source": rec.get("source") or d.ref,
                     "notes": d.notes})
     return {"datasets": out, "excluded": [{"dataset": a, "reason": b} for a, b in EXCLUDED]}
+
+
+def _wards_loaded() -> bool:
+    """True when the ward-level boundary dataset (scope bengaluru) is loaded in the graph."""
+    ward_ids = [d.id for d in CATALOG if d.load == "wards_2025"]
+    try:
+        con = _db()
+    except RuntimeError:
+        return False
+    return any(con.execute("SELECT 1 FROM datasets WHERE id=? AND loaded_at IS NOT NULL", (i,)).fetchone()
+               for i in ward_ids)
+
+
+@mcp.tool()
+def list_cities(state: str = "") -> dict:
+    """Indian cities in the registry (approximate centre, state, news search terms, local admin unit
+    label) and whether ward-level government data is loaded for each. Optional state filter.
+    Only Bengaluru has ward data so far; the others are registry entries only."""
+    default = default_city().id
+    wards = _wards_loaded()
+    rows = []
+    for c in CITIES:
+        if state and state.lower() not in c.state.lower():
+            continue
+        has_wards = wards and c.id == default
+        rows.append({"id": c.id, "name": c.name, "state": c.state, "lat0": c.lat0, "lon0": c.lon0,
+                     "news_terms": c.news_terms, "admin_unit": c.admin_unit,
+                     "has_wards": has_wards, "is_default": c.id == default})
+    return {"cities": rows, "states_and_uts": len(STATES),
+            "note": "Registry entries are curated names and approximate centres, not government data. "
+                    "has_wards is true only when ward boundaries from a government dataset are loaded."}
 
 
 @mcp.tool()
@@ -170,7 +211,7 @@ def nearby(lat: float, lon: float, radius_m: int = 1000, type: str = "", limit: 
     dlat = radius_m / 110_540
     dlon = radius_m / 107_800
     sql = ("SELECT * FROM nodes WHERE maxx>=? AND minx<=? AND maxy>=? AND miny<=? "
-           "AND type NOT IN ('ward','zone','corporation')")
+           "AND type NOT IN ('ward','zone','corporation','city','state')")
     args: list = [lon - dlon, lon + dlon, lat - dlat, lat + dlat]
     if type:
         sql += " AND type=?"

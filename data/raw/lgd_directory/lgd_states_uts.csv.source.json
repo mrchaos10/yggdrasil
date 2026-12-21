@@ -1,0 +1,9 @@
+{
+ "dataset_id": "lgd_directory",
+ "url": "https://lgdirectory.gov.in/globalviewstateforcitizen.do",
+ "publisher": "Ministry of Panchayati Raj, Local Government Directory (LGD), Government of India",
+ "retrieved_utc": "20261221T143500Z",
+ "licence": "not stated on page; government open data - verify",
+ "rows": 36,
+ "note": "Public citizen view page (no login, no CAPTCHA). Table parsed from server-rendered HTML."
+}

@@ -49,14 +49,15 @@ CREATE TABLE IF NOT EXISTS datasets (
 );
 """
 
-# Local metric projection centred on Bengaluru (accurate to well under 1% city-wide).
+# Local metric projection centred on Bengaluru by default (accurate to well under 1% city-wide).
+# Pass another city centre to to_metres() for other cities.
 LAT0, LON0 = 12.97, 77.59
-_KX = 111_320 * math.cos(math.radians(LAT0))
-_KY = 110_540
 
 
-def to_metres(g: BaseGeometry) -> BaseGeometry:
-    return shapely.transform(g, lambda c: (c - (LON0, LAT0)) * (_KX, _KY))
+def to_metres(g: BaseGeometry, lat0: float = LAT0, lon0: float = LON0) -> BaseGeometry:
+    kx = 111_320 * math.cos(math.radians(lat0))
+    ky = 110_540
+    return shapely.transform(g, lambda c: (c - (lon0, lat0)) * (kx, ky))
 
 
 def haversine_m(lat1, lon1, lat2, lon2) -> float:
@@ -103,6 +104,13 @@ class Graph:
             (id, type, name, norm(name), lon, lat, minx, miny, maxx, maxy, wkt,
              json.dumps(props or {}, ensure_ascii=False), dataset))
 
+    def merge_props(self, node_id: str, props: dict) -> None:
+        """Add or overwrite keys in a node's props, keeping the other keys."""
+        row = self.node(node_id)
+        current = json.loads(row["props"]) if row else {}
+        current.update(props)
+        self.db.execute("UPDATE nodes SET props=? WHERE id=?", (json.dumps(current, ensure_ascii=False), node_id))
+
     def add_edge(self, src: str, dst: str, rel: str, props: dict | None = None, dataset: str = "") -> None:
         self.db.execute("INSERT OR REPLACE INTO edges VALUES (?,?,?,?,?)",
                         (src, dst, rel, json.dumps(props or {}), dataset))
@@ -114,6 +122,33 @@ class Graph:
     def record_dataset(self, ds, source: str, loaded_at: str) -> None:
         self.db.execute("INSERT OR REPLACE INTO datasets VALUES (?,?,?,?,?,?,?)",
                         (ds.id, ds.title, ds.publisher, ds.licence, source, loaded_at, ds.notes))
+
+    def add_city_nodes(self) -> dict[str, int]:
+        """Insert the Indian city and state registry (ygg.cities). Idempotent.
+
+        This is a curated registry, not a government dataset: provenance is the
+        pseudo-dataset 'registry' and node props are {"kind": "registry"}.
+        Cities are placed at their approximate centre; states have no geometry.
+        """
+        from shapely.geometry import Point
+
+        from .cities import CITIES, STATES
+
+        self.db.execute("INSERT OR REPLACE INTO datasets VALUES (?,?,?,?,?,?,?)",
+                        ("registry", "Indian city and state registry (curated names and approximate centres)",
+                         "Yggdrasil project (not a government source)", "n/a", "ygg/cities.py", None,
+                         "Registry entries only. No government boundary or statistics data."))
+        props = json.dumps({"kind": "registry"})
+        for s in STATES:  # upsert: state props added by the LGD and census loaders survive a re-run
+            self.db.execute("INSERT INTO nodes (id,type,name,norm_name,props,dataset) VALUES (?,?,?,?,?,?) "
+                            "ON CONFLICT(id) DO UPDATE SET props=json_patch(nodes.props, excluded.props)",
+                            (f"state:{slug(s.name)}", "state", s.name, norm(s.name), props, "registry"))
+        for c in CITIES:
+            self.add_node(f"city:{c.id}", "city", c.name, Point(c.lon0, c.lat0),
+                          {"kind": "registry"}, "registry")
+            self.add_edge(f"city:{c.id}", f"state:{slug(c.state)}", "LOCATED_IN", {}, "registry")
+        self.commit()
+        return {"cities": len(CITIES), "states": len(STATES)}
 
     def commit(self) -> None:
         self.db.commit()

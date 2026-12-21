@@ -1,0 +1,10 @@
+{
+  "dataset_id": "morth_road_accidents",
+  "file": "RA2025.pdf",
+  "url": "https://morth.gov.in/backend/documents/uploaded/Road%20Accidents%20in%20India%202025.pdf",
+  "publisher": "Ministry of Road Transport and Highways (Transport Research Wing)",
+  "retrieved_utc": "2026-12-21T14:16:32Z",
+  "licence": "check source (Government of India publication)",
+  "bytes": 10013326,
+  "user_agent": "yggdrasil-graph/0.1"
+}
