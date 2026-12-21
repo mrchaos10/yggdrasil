@@ -121,7 +121,26 @@ def fetch(ds: Dataset) -> list[Path]:
     raise ValueError(f"{ds.id}: host {ds.host!r} has no automatic downloader yet")
 
 
+def print_links() -> None:
+    """Manual route: OpenCity shows a browser check to scripts, so download in a browser."""
+    print("Download these in your browser and save each file into the folder shown.\n")
+    for ds in CATALOG:
+        if not ds.load:
+            continue
+        if ds.host == "opencity":
+            page = f"https://data.opencity.in/dataset/{ds.ref}" if ds.ref else \
+                f"https://data.opencity.in/dataset/?q={urllib.parse.quote(ds.search or ds.title)}"
+            pick = f"  file name matching: {ds.resource_match}" if ds.resource_match else ""
+            print(f"[{ds.id}] {ds.title}\n  page: {page}\n  save to: {RAW / ds.id}/{pick}\n")
+        elif ds.host == "datagovin":
+            print(f"[{ds.id}] {ds.title}\n  automatic: export DATAGOVIN_API_KEY=... then "
+                  f"python -m opengnn.fetch {ds.id}\n")
+
+
 def main(argv: list[str]) -> int:
+    if "--links" in argv:
+        print_links()
+        return 0
     wanted = set(argv) or {d.id for d in CATALOG if d.load}
     failed = 0
     for ds in CATALOG:

@@ -69,6 +69,10 @@ python -m opengnn.build                  # builds data/bengaluru.db and prints a
 python -m pytest -q                       # synthetic end-to-end test
 ```
 
+If `fetch` reports `HTTP Error 403` for OpenCity datasets, the portal is showing a browser
+check to scripts. Run `python -m opengnn.fetch --links`, download each file in your browser
+and save it into the folder printed next to it, then run `build` as usual.
+
 The build report says how many rows matched and which ward names did not (government files
 rename columns and wards between releases; loaders accept several column spellings).
 
