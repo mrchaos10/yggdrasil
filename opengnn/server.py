@@ -25,9 +25,9 @@ DB = os.environ.get("OPENGNN_DB", str(Path(os.environ.get("OPENGNN_DATA", "data"
 INSTRUCTIONS = """Bengaluru open-data graph built only from government-published datasets
 (GBA/BBMP, KSRSAC, Karnataka State Police, Bengaluru Traffic Police, CPCB, UDISE+...).
 Node types: ward, corporation, zone, drain, police_station, police_outpost,
-traffic_police_station, school, health_centre, aqi_station.
+traffic_police_station, school, health_centre, aqi_station, event (news-derived incident).
 Edges: LOCATED_IN (thing -> ward -> zone/corporation), CROSSES (drain -> ward),
-ADJACENT_TO (ward <-> ward sharing a boundary).
+ADJACENT_TO (ward <-> ward sharing a boundary), OCCURRED_IN (event -> ward).
 Metrics live per node with a period (e.g. population 2011, trees 2025-07, grievances 2023).
 Always cite the dataset and period returned with a number. Data describes places and
 public facilities only; there is no data about individuals."""
@@ -223,6 +223,38 @@ def rank_wards(metric: str, period: str = "", top: int = 10, ascending: bool = F
     return {"metric": metric, "period": period, "periods_available": periods,
             "dataset": ds[0] if ds else None,
             "wards": [{"id": r["id"], "name": r["name"], "value": round(r["value"], 3)} for r in rows]}
+
+
+@mcp.tool()
+def events(ward: str = "", event_type: str = "", since: str = "", limit: int = 30) -> dict:
+    """News-derived incidents (waterlogging, tree_fall, air_quality, heat, water_shortage) with
+    their evidence links, label weight and whether official records corroborate them.
+    Filter by ward (name or number), event type and start date (YYYY-MM-DD)."""
+    con = _db()
+    sql_ = ("SELECT n.*, e.dst AS ward_id FROM nodes n JOIN edges e ON e.src=n.id AND e.rel='OCCURRED_IN' "
+            "WHERE n.type='event'")
+    args: list = []
+    if ward:
+        w = _resolve_ward(con, ward)
+        if not w:
+            return {"error": f"No unique ward matches {ward!r}"}
+        sql_ += " AND e.dst=?"
+        args.append(w["id"])
+    if event_type:
+        sql_ += " AND json_extract(n.props,'$.event_type')=?"
+        args.append(event_type)
+    if since:
+        sql_ += " AND json_extract(n.props,'$.date')>=?"
+        args.append(since)
+    sql_ += " ORDER BY json_extract(n.props,'$.date') DESC LIMIT ?"
+    args.append(max(1, min(limit, 200)))
+    out = []
+    for r in con.execute(sql_, args):
+        p = json.loads(r["props"])
+        out.append({"id": r["id"], "ward_id": r["ward_id"], **{k: p.get(k) for k in (
+            "event_type", "date", "n_articles", "n_outlets", "official_corroboration", "label_weight")},
+            "evidence": p.get("evidence", [])[:5]})
+    return {"events": out, "note": "Headlines and links only; events are matched to wards by name and can be wrong."}
 
 
 _SELECT = re.compile(r"^\s*(with|select)\b", re.I)

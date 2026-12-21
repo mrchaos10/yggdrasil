@@ -105,7 +105,41 @@ Claude Desktop (`claude_desktop_config.json`) or Claude Code (`claude mcp add`):
 | `nearby(lat, lon, radius_m, type)` | Features within a radius, nearest first |
 | `neighbors(node_id, rel)` | Raw graph edges in and out of a node |
 | `rank_wards(metric, period)` | Rank wards by any ward metric |
+| `events(ward, event_type, since)` | News-derived incidents with evidence links and corroboration |
 | `sql(query)` | Read-only SELECT over the tables |
+
+## News events and benchmarking
+
+`opengnn.events` turns news into labelled events that predictions are scored against:
+
+1. **Collect** headline metadata (title, URL, date, outlet) from the free GDELT news API
+   (throttled to its one-request-per-5-seconds limit) and optional RSS feeds. Article text is never stored.
+2. **Extract** the event type (waterlogging, tree fall, air quality, heat, water shortage) from a
+   keyword lexicon and the ward from the ward-name gazetteer (longest name wins: "HSR Layout" beats "Layout").
+3. **Deduplicate**: stories about the same type and ward within two days become one `event` node
+   with every article as evidence (`OCCURRED_IN` → ward).
+4. **Corroborate** with official records in the same ward and month (e.g. BBMP stormwater-drain grievances).
+5. **Weight** each label: more independent outlets and official corroboration raise it; wards the media
+   cover heavily are down-weighted so models don't learn "floods happen where journalists live".
+
+```bash
+python -m opengnn.events 365      # last 365 days of news -> event nodes in the graph
+```
+
+`opengnn.benchmark.evaluate()` scores predictions (ward, month, probability) against those labels:
+weighted AUC, Brier score, calibration (ECE), precision@k, results **per zone**, and a persistence
+baseline ("flooded the same month last year"). It refuses to recommend shipping a model that
+doesn't beat the baseline, is badly calibrated, is uneven across zones, or whose test set has been
+scored more than three times (each scoring is logged, so tuning on the test set shows up).
+`zone_holdout()` holds out whole zones for spatial validation.
+
+## Storage
+
+The graph is a property graph in **SQLite**: `nodes` (with WKT geometry and a bounding box),
+`edges`, `metrics` (value per node, metric and period) and `datasets` (provenance). It is one file,
+needs no server, and the MCP server opens it read-only. For larger cities or heavier graph queries
+the same tables map directly onto PostgreSQL + PostGIS + Apache AGE (openCypher). For model
+training the ward graph is exported to PyTorch Geometric tensors.
 
 ## Roadmap: predictions with a graph neural network
 

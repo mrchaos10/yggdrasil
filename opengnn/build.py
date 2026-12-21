@@ -31,6 +31,17 @@ LAT = ("Latitude", "lat", "LAT", "y", "latitude")
 LON = ("Longitude", "lon", "lng", "LON", "LONG", "x", "longitude")
 
 
+def year_month(date: str) -> str:
+    """'2023-06-11', '11-06-2023', '11/06/2023 10:30' -> '2023-06' ('' if unparseable)."""
+    s = (date or "").strip()[:10]
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d", "%d.%m.%Y"):
+        try:
+            return dt.datetime.strptime(s, fmt).strftime("%Y-%m")
+        except ValueError:
+            continue
+    return s[:4] if s[:4].isdigit() else ""
+
+
 def files(ds_id: str, *exts: str) -> list[Path]:
     d = RAW / ds_id
     if not d.exists():
@@ -261,18 +272,19 @@ class Builder:
             for row in read_csv(path):
                 ward = pick(row, "Ward Name", "ward_name", "Ward", "WardName")
                 date = pick(row, "Grievance Date", "Complaint Date", "Date", "grievance_date", "created_date")
-                year = date[:4] if date[:4].isdigit() else (date[-4:] if date[-4:].isdigit() else "")
+                ym = year_month(date)
+                year = ym[:4]
                 category = pick(row, "Category", "Grievance Category", "category", default="Other")
                 wid = by_name.get(norm(ward))
                 if not wid:
                     unmatched[ward] += 1
                     continue
                 tot[(wid, year)] += 1
-                cat[(wid, category)] += 1
+                cat[(wid, category, ym)] += 1
         for (w, y), c in tot.items():
             self.g.set_metric(w, "grievances", c, y, ds.id)
-        for (w, k), c in cat.items():
-            self.g.set_metric(w, f"grievances:{k}", c, "2020-2025", ds.id)
+        for (w, k, ym), c in cat.items():
+            self.g.set_metric(w, f"grievances:{k}", c, ym, ds.id)
         um = sum(unmatched.values())
         extra = f"; {um} rows had ward names not in the current map (e.g. {', '.join(list(unmatched)[:3])})" if um else ""
         return f"{sum(tot.values())} grievances matched{extra}"
