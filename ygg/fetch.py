@@ -85,10 +85,25 @@ def fetch_opencity(ds: Dataset) -> list[Path]:
     return out
 
 
+def get_datagovin_key() -> str:
+    """DATAGOVIN_API_KEY, or DATAGOVIN_API_KEY_B64 (base64 of the key; obfuscation, not encryption)."""
+    key = os.environ.get("DATAGOVIN_API_KEY", "").strip()
+    if key:
+        return key
+    b64 = os.environ.get("DATAGOVIN_API_KEY_B64", "").strip()
+    if b64:
+        import base64
+        try:
+            return base64.b64decode(b64, validate=True).decode("utf-8").strip()
+        except Exception:
+            raise RuntimeError("DATAGOVIN_API_KEY_B64 is not valid base64") from None
+    return ""
+
+
 def fetch_datagovin(ds: Dataset, filters: dict[str, str] | None = None) -> list[Path]:
-    key = os.environ.get("DATAGOVIN_API_KEY")
+    key = get_datagovin_key()
     if not key:
-        raise RuntimeError("Set DATAGOVIN_API_KEY (free key from your data.gov.in account page)")
+        raise RuntimeError("Set DATAGOVIN_API_KEY or DATAGOVIN_API_KEY_B64 (free key from your data.gov.in account page)")
     params = {"api-key": key, "format": "json", "limit": "1000"}
     for k, v in (filters or {}).items():
         params[f"filters[{k}]"] = v
@@ -110,7 +125,12 @@ def fetch_datagovin(ds: Dataset, filters: dict[str, str] | None = None) -> list[
     return [dest]
 
 
-DATAGOVIN_FILTERS = {"cpcb_aqi": {"state": "Karnataka", "city": "Bengaluru"}}
+# Per-dataset API filters. cpcb_aqi_india has no filter (all stations); add
+# state-wise filters here if the national file gets too large to pull in one go.
+DATAGOVIN_FILTERS = {
+    "cpcb_aqi": {"state": "Karnataka", "city": "Bengaluru"},
+    "cpcb_aqi_india": {},
+}
 
 
 def fetch(ds: Dataset) -> list[Path]:
@@ -121,6 +141,25 @@ def fetch(ds: Dataset) -> list[Path]:
     raise ValueError(f"{ds.id}: host {ds.host!r} has no automatic downloader yet")
 
 
+def manual_page(ds: Dataset) -> str:
+    """Browser page where a person can download the dataset by hand."""
+    if ds.host == "opencity":
+        if ds.ref:
+            return f"https://data.opencity.in/dataset/{ds.ref}"
+        return f"https://data.opencity.in/dataset/?q={urllib.parse.quote(ds.search or ds.title)}"
+    return ""
+
+
+def manual_hint(ds: Dataset) -> str:
+    """One-line instruction for downloading a dataset by hand (used by print_links and ygg.run_all)."""
+    if ds.host == "opencity":
+        pick = f" (file name matching: {ds.resource_match})" if ds.resource_match else ""
+        return f"download in a browser from {manual_page(ds)} and save into {RAW / ds.id}/{pick}"
+    if ds.host == "datagovin":
+        return f"export DATAGOVIN_API_KEY=... then python -m ygg.fetch {ds.id}"
+    return f"no automatic route; save files into {RAW / ds.id}/"
+
+
 def print_links() -> None:
     """Manual route: OpenCity shows a browser check to scripts, so download in a browser."""
     print("Download these in your browser and save each file into the folder shown.\n")
@@ -128,10 +167,8 @@ def print_links() -> None:
         if not ds.load:
             continue
         if ds.host == "opencity":
-            page = f"https://data.opencity.in/dataset/{ds.ref}" if ds.ref else \
-                f"https://data.opencity.in/dataset/?q={urllib.parse.quote(ds.search or ds.title)}"
             pick = f"  file name matching: {ds.resource_match}" if ds.resource_match else ""
-            print(f"[{ds.id}] {ds.title}\n  page: {page}\n  save to: {RAW / ds.id}/{pick}\n")
+            print(f"[{ds.id}] {ds.title}\n  page: {manual_page(ds)}\n  save to: {RAW / ds.id}/{pick}\n")
         elif ds.host == "datagovin":
             print(f"[{ds.id}] {ds.title}\n  automatic: export DATAGOVIN_API_KEY=... then "
                   f"python -m ygg.fetch {ds.id}\n")

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yggdrasil operator runbook</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1d1f24;
+  --muted: #5b6270;
+  --card: #ffffff;
+  --line: #d9dce3;
+  --accent: #1f6f5c;
+  --code-bg: #f1f3f6;
+  --warn-bg: #fff4e0;
+  --warn-line: #d9962b;
+  --ok: #1f6f3c;
+  --blocked: #a13b2f;
+  --notheld: #6a5f2a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a;
+    --fg: #e6e8ec;
+    --muted: #9aa3b2;
+    --card: #1c1f25;
+    --line: #333844;
+    --accent: #6fd1b5;
+    --code-bg: #232831;
+    --warn-bg: #3a2d14;
+    --warn-line: #e0a445;
+    --ok: #7ed39a;
+    --blocked: #f0897c;
+    --notheld: #d9c77a;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 18px 64px; }
+header h1 { font-size: 2rem; margin: 0 0 4px; color: var(--accent); }
+header p.sub { margin: 0; color: var(--muted); }
+nav.toc {
+  margin: 20px 0 28px;
+  padding: 14px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+nav.toc h2 { font-size: 1rem; margin: 0 0 8px; }
+nav.toc ol { margin: 0; padding-left: 1.3em; columns: 2; column-gap: 28px; }
+nav.toc li { break-inside: avoid; margin: 2px 0; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+@media (max-width: 640px) { nav.toc ol { columns: 1; } }
+section {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin: 0 0 22px;
+}
+section h2 {
+  font-size: 1.35rem;
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+section h3 { font-size: 1.05rem; margin: 20px 0 8px; }
+p { margin: 8px 0; }
+ul, ol { padding-left: 1.4em; }
+li { margin: 4px 0; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9em;
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+pre {
+  background: var(--code-bg);
+  padding: 12px 14px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 10px 0;
+}
+pre code { background: none; padding: 0; font-size: 0.88em; overflow-wrap: normal; white-space: pre; }
+.tw { overflow-x: auto; margin: 10px 0; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+th { background: var(--code-bg); font-weight: 600; }
+td.num { text-align: right; white-space: nowrap; }
+.st { font-weight: 600; white-space: nowrap; }
+.st-loaded { color: var(--ok); }
+.st-blocked { color: var(--blocked); }
+.st-notheld { color: var(--notheld); }
+.callout {
+  border-left: 4px solid var(--warn-line);
+  background: var(--warn-bg);
+  padding: 12px 14px;
+  border-radius: 6px;
+  margin: 12px 0;
+}
+.callout.disclaimer { border-left-color: var(--accent); background: var(--code-bg); }
+.callout strong { display: block; margin-bottom: 2px; }
+.small { font-size: 0.88rem; color: var(--muted); }
+footer { color: var(--muted); font-size: 0.88rem; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Yggdrasil operator runbook</h1>
+  <p class="sub">How to set up, fetch, build, query and evaluate the Bengaluru knowledge graph. Counts are from the 2026-12-21 build recorded in docs/graph-model.md.</p>
+</header>
+
+<div class="callout disclaimer">
+  <strong>Disclaimer</strong>
+  Curated by AI so take it with a pinch of salt. Data can be outdated, incomplete or mis-joined. Check the original government source before relying on anything here. Nothing in this project is an official notice or warning. For real warnings follow IMD, KSNDMC and GBA.
+</div>
+
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#s1">What it is and scope</a></li>
+    <li><a href="#s2">Hard rules</a></li>
+    <li><a href="#s3">Setup on Windows</a></li>
+    <li><a href="#s4">Data: status, keys and manual downloads</a></li>
+    <li><a href="#s5">Commands and MCP server</a></li>
+    <li><a href="#s6">Graph model summary</a></li>
+    <li><a href="#s7">Labels and evaluation</a></li>
+    <li><a href="#s8">Scheduled collection (proposed)</a></li>
+    <li><a href="#s9">Troubleshooting</a></li>
+    <li><a href="#s10">Roadmap and open items</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="s1">
+  <h2>1. What it is and scope</h2>
+  <p>Yggdrasil is a knowledge graph built only from government-published open data, exposed as an MCP server so an AI assistant or a person can ask questions such as which ward a coordinate falls in, what the nearest police station is, or which wards have the most tree-fall incidents. It is planned to feed graph neural network early warnings for waterlogging, heat and air quality.</p>
+  <p>The code is MIT licensed. Each dataset keeps its publisher's licence. The Python package is <code>yggdrasil-graph</code>, the module is <code>ygg</code>, and the MCP server name is <code>yggdrasil</code>.</p>
+  <h3>Scope</h3>
+  <ul>
+    <li><strong>Bengaluru, ward level.</strong> 369 GBA wards (December 2025 delimitation), 5 corporations and 10 zones. Stormwater, police, tree, grievance, crash, school and health layers have loaders, but most of their source files are not held yet (see section 4).</li>
+    <li><strong>India level, registry and national tables.</strong> 36 states and union territories from the LGD directory, 27 registry cities (hand-entered names and approximate centres, not a government dataset), 640 Census 2011 districts, CPCB national AQI stations, MoRTH 2025 state road accidents, and UDISE+ 2024-25 state-level counts. India-wide ward or polygon data is not loaded.</li>
+  </ul>
+  <h3>Out of scope</h3>
+  <ul>
+    <li>Tsunami or earthquake prediction (Bengaluru is inland; official warnings come from INCOIS and NCS).</li>
+    <li>CCTV, face identification or private camera data.</li>
+    <li>Person nodes or any data about individuals, including electoral rolls and polling booths.</li>
+    <li>Stock price predictions. Impact chains end at mandi prices, waterlogging, heat and water alerts.</li>
+    <li>Any official-sounding alert.</li>
+  </ul>
+</section>
+
+<!-- 2 -->
+<section id="s2">
+  <h2>2. Hard rules</h2>
+  <ol>
+    <li><strong>Government data only.</strong> The original publisher must be a government body. OpenCity copies count only when their source field names a government body. No GitHub-hosted extracts, no research or NGO maps (for example the ATREE lakes map, excluded in <code>ygg/catalog.py</code>), no random websites.</li>
+    <li><strong>No bot-check bypass.</strong> If a site returns HTTP 403 or a Cloudflare challenge, stop that route. Download the file by hand in a browser instead. Do not add headers, cookies or browser automation to get past the check.</li>
+    <li><strong>No TLS disabling.</strong> Never turn off certificate verification (no <code>verify=False</code>, no unverified SSL context) to get past a TLS error. Report it and use the manual route.</li>
+    <li><strong>No persons, CCTV or stocks.</strong> No person nodes, no camera or face data, no stock predictions, no tsunami or earthquake forecasts.</li>
+    <li><strong>Never paste secrets.</strong> API keys go only into a user environment variable on your own machine. Never put a key in chat, in a file in the repo, in a commit, in a log or in a URL. Keep <code>data/</code>, <code>*.db</code> and <code>.env</code> out of git.</li>
+    <li><strong>Keep employer resources out.</strong> No employer laptop, account or working hours on this project.</li>
+    <li><strong>Disclaimer on all output.</strong> Every model output and every page of results carries the "curated by AI so take it with a pinch of salt" line.</li>
+  </ol>
+</section>
+
+<!-- 3 -->
+<section id="s3">
+  <h2>3. Setup on Windows</h2>
+  <p>Use Git Bash inside the repo folder (<code>C:\Users\hp\Desktop\yggdrasil</code>). PowerShell equivalents are shown where they differ.</p>
+
+  <h3>3.1 Python 3.12 and the virtual environment</h3>
+  <pre><code># list installed Pythons and their full paths
+py -0p
+
+# create the venv with Python 3.12 (if the py launcher points at a missing path, use the full path to python.exe for 3.12)
+cd /c/Users/hp/Desktop/yggdrasil
+py -3.12 -m venv .venv
+
+# activate: Git Bash
+source .venv/Scripts/activate
+# activate: PowerShell
+# .venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip</code></pre>
+
+  <h3>3.2 UTF-8 for Python output</h3>
+  <p>Set <code>PYTHONUTF8=1</code> before running Python, because titles and place names can contain non-ASCII characters and Windows consoles default to other codepages.</p>
+  <pre><code># Git Bash, this session
+export PYTHONUTF8=1
+# PowerShell, this session
+$env:PYTHONUTF8 = "1"
+# make it permanent for your Windows user (open a new terminal afterwards)
+setx PYTHONUTF8 1</code></pre>
+
+  <h3>3.3 Install and test</h3>
+  <pre><code>pip install -e ".[dev,gnn,national]"
+python -m pytest -q</code></pre>
+  <ul>
+    <li><code>dev</code> adds pytest.</li>
+    <li><code>gnn</code> adds torch and numpy for the experimental GNN.</li>
+    <li><code>national</code> adds openpyxl (Census 2011 workbook) and pypdf (MoRTH and UDISE+ PDFs). The Bengaluru loaders need only the base install.</li>
+    <li>The handoff expected 5 tests to pass on synthetic fixtures. The test suite now has more test files; the count is not recorded here, so check the output.</li>
+  </ul>
+
+  <h3>3.4 GPU and CPU-only policy (GTX 1650 Ti thermals)</h3>
+  <div class="callout">
+    <strong>The project runs on CPU only.</strong>
+    The laptop GPU is an NVIDIA GeForce GTX 1650 Ti with 4096 MiB of memory, confirmed with <code>nvidia-smi</code> on 2026-12-21 (43 &deg;C at the time of the check). It has had thermal problems, so nothing in the project calls CUDA.
+  </div>
+  <ul>
+    <li><code>ygg.run_all</code> sets <code>CUDA_VISIBLE_DEVICES=-1</code> before any training.</li>
+    <li>The GNN in <code>ygg/gnn.py</code> reports <code>device: cpu</code> and never moves tensors to a GPU.</li>
+    <li>Torch threads are capped at <code>min(4, max(1, cpu_count // 2))</code>.</li>
+    <li>The ward graph (about 370 nodes) is small, so training is short.</li>
+    <li>Check that the installed torch has no CUDA build: <code>python -c "import torch; print(torch.__version__, torch.cuda.is_available())"</code> should print <code>False</code>. If you ever install a CUDA build, replace it with the CPU wheel from PyTorch's CPU index (<code>pip install torch --index-url https://download.pytorch.org/whl/cpu</code>).</li>
+    <li>Close heavy applications during long runs, and let the laptop cool between runs.</li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<section id="s4">
+  <h2>4. Data: status, keys and manual downloads</h2>
+  <p>The catalogue (<code>ygg/catalog.py</code>) has 44 datasets. The table below is the status from the 2026-12-21 build. Four statuses are used: <span class="st st-loaded">Loaded</span> (a loader writes graph rows), <span class="st st-notheld">Not held</span> (not in <code>data/raw/</code> and not fetched in that pass), <span class="st st-blocked">Blocked</span> (cannot be obtained, with the reason), and "held, not modelled" for files in <code>data/raw/</code> that no loader reads yet (4.2).</p>
+
+  <h3>4.1 Every catalogue dataset</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>Catalogue id</th><th>Dataset</th><th>Scope</th><th>Status</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td><code>gba_wards_2025</code></td><td>GBA wards (369), final delimitation Nov-Dec 2025</td><td>Bengaluru</td><td class="st st-loaded">Loaded</td><td>Ward nodes from KML, 2011 population per ward, ADJACENT_TO edges. The population_by_ac PDFs are held but not modelled.</td></tr>
+      <tr><td><code>gba_corporations_2025</code></td><td>GBA five corporations and 10 zones (2025)</td><td>Bengaluru</td><td class="st st-loaded">Loaded</td><td>Corporation nodes.</td></tr>
+      <tr><td><code>gba_zones_2025</code></td><td>GBA zones 2025</td><td>Bengaluru</td><td class="st st-loaded">Loaded</td><td>Zone nodes; wards LOCATED_IN zones.</td></tr>
+      <tr><td><code>gba_ward_reservations_2026</code></td><td>GBA ward-wise reservations 2026</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity returns 403 (Cloudflare bot check). Not bypassed.</td></tr>
+      <tr><td><code>stormwater_drains</code></td><td>Stormwater drains (primary, secondary, tertiary) 2022</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists; no file held.</td></tr>
+      <tr><td><code>groundwater_outlook_2025</code></td><td>Groundwater outlook, Bengaluru (Apr 2025 projections)</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403.</td></tr>
+      <tr><td><code>karnataka_groundwater_2024</code></td><td>Dynamic ground water resources of Karnataka 2024</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403.</td></tr>
+      <tr><td><code>cwc_reservoirs</code></td><td>Daily reservoir levels (CWC)</td><td>India</td><td class="st st-blocked">Blocked</td><td>Needs a data.gov.in key (DATAGOVIN_API_KEY not set in the build). No loader.</td></tr>
+      <tr><td><code>tree_census</code></td><td>BBMP tree census (about 6.8 lakh trees, Jul 2025)</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists.</td></tr>
+      <tr><td><code>cpcb_aqi</code></td><td>Real-time National AQI stations (Bengaluru)</td><td>Bengaluru</td><td class="st st-loaded">Loaded</td><td>aqi_station nodes and aqi:&lt;pollutant&gt; metrics, from data.gov.in.</td></tr>
+      <tr><td><code>forest_tree_cutting_notices</code></td><td>Forest Department public notices for tree felling</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403.</td></tr>
+      <tr><td><code>police_stations</code></td><td>Police station locations, Bengaluru Urban</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists.</td></tr>
+      <tr><td><code>police_outposts</code></td><td>Police outpost locations, Bengaluru Urban</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists.</td></tr>
+      <tr><td><code>traffic_police_stations</code></td><td>Traffic police station locations, Bengaluru Urban</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists.</td></tr>
+      <tr><td><code>road_crashes</code></td><td>Road crashes by traffic police station (2018-2024)</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists.</td></tr>
+      <tr><td><code>traffic_violations</code></td><td>Traffic violation cases and fines (2011-2023)</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>karnataka_crime</code></td><td>Karnataka crime data 2024/2025 (aggregates)</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>bbmp_grievances</code></td><td>BBMP Sahaaya grievances 2020-2025 (ward level)</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists.</td></tr>
+      <tr><td><code>bbmp_budget</code></td><td>BBMP budgets 2016-17 to 2025-26</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>bbmp_property_tax</code></td><td>BBMP property tax collections FY2016-2019</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>bbmp_toilets</code></td><td>BBMP public toilets</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>udise_2024_25</code></td><td>UDISE+ school profiles, Bengaluru Urban 2024-25</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists. The national UDISE+ table is loaded separately (below).</td></tr>
+      <tr><td><code>bbmp_schools</code></td><td>BBMP-run schools</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>public_health_centres</code></td><td>Urban public health centres, Bengaluru Urban</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. Loader exists.</td></tr>
+      <tr><td><code>births_deaths</code></td><td>Annual births and deaths, Bengaluru Urban 2001-2022</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>slums</code></td><td>Slums in Bengaluru Urban</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403. No loader.</td></tr>
+      <tr><td><code>bmtc_bmrcl_gtfs</code></td><td>BMTC bus and Namma Metro GTFS</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>No official download URL published yet (catalogue note).</td></tr>
+      <tr><td><code>vahan_rto</code></td><td>RTO-wise vehicle registrations (Bengaluru RTOs)</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>Dashboard only, no bulk download.</td></tr>
+      <tr><td><code>aviation_traffic</code></td><td>Bengaluru airport traffic since 2015</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403.</td></tr>
+      <tr><td><code>ctttp</code></td><td>Comprehensive Traffic and Transportation Plan for Bengaluru</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403.</td></tr>
+      <tr><td><code>bescom_ev</code></td><td>BESCOM EV chargers and consumption 2020-23</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403.</td></tr>
+      <tr><td><code>karnataka_rainfall</code></td><td>Annual rainfall by district, taluk and hobli</td><td>Bengaluru</td><td class="st st-blocked">Blocked</td><td>OpenCity 403.</td></tr>
+      <tr><td><code>ksndmc_rainfall</code></td><td>KSNDMC daily rainfall by taluk/hobli gauge</td><td>Bengaluru</td><td class="st st-loaded">Loaded</td><td>rain_gauge nodes (Bengaluru districts), rain_mm per day. No coordinates in source.</td></tr>
+      <tr><td><code>ksndmc_weather</code></td><td>KSNDMC daily weather by station</td><td>Bengaluru</td><td class="st st-loaded">Loaded</td><td>weather_station nodes, tmax and tmin per day (unit assumed to be Celsius).</td></tr>
+      <tr><td><code>cpcb_aqi_india</code></td><td>Real-time National AQI, all stations (CPCB)</td><td>India</td><td class="st st-loaded">Loaded</td><td>aqi_station nodes for all India, linked to registry cities or states.</td></tr>
+      <tr><td><code>imd_district_rainfall</code></td><td>IMD district-wise rainfall</td><td>India</td><td class="st st-notheld">Not held</td><td>Not in data/raw; not fetched in the 2026-12-21 pass.</td></tr>
+      <tr><td><code>census_2011_district_town</code></td><td>Census 2011 district and town tables (PCA)</td><td>India</td><td class="st st-loaded">Loaded</td><td>640 district nodes, state metrics, city-to-district links. Sub-district, town and ward rows are not in the file.</td></tr>
+      <tr><td><code>udise_plus_national</code></td><td>UDISE+ school profiles, national (2024-25)</td><td>India</td><td class="st st-loaded">Loaded</td><td>State metrics: schools, enrolments, teachers.</td></tr>
+      <tr><td><code>nfhs_district_factsheets</code></td><td>NFHS district fact sheets</td><td>India</td><td class="st st-notheld">Not held</td><td>Not in data/raw; not fetched.</td></tr>
+      <tr><td><code>lgd_directory</code></td><td>Local Government Directory: states, districts, sub-districts</td><td>India</td><td class="st st-loaded">Loaded</td><td>LGD codes as properties on the 36 state and UT nodes. Sub-districts not loaded.</td></tr>
+      <tr><td><code>bhuvan_admin_boundaries</code></td><td>Administrative boundaries via Bhuvan</td><td>India</td><td class="st st-notheld">Not held</td><td>Not in data/raw; not fetched.</td></tr>
+      <tr><td><code>india_wris_groundwater</code></td><td>Ground water level and quality (India-WRIS)</td><td>India</td><td class="st st-blocked">Blocked</td><td>Empty folder in data/raw (no file downloaded). No loader.</td></tr>
+      <tr><td><code>morth_road_accidents</code></td><td>Road accidents in India (annual MoRTH report)</td><td>India</td><td class="st st-loaded">Loaded</td><td>State metrics road_accidents and road_accident_deaths, 2025, from RA2025.pdf.</td></tr>
+      <tr><td><code>amrut_smart_cities</code></td><td>AMRUT and Smart Cities Mission city data</td><td>India</td><td class="st st-notheld">Not held</td><td>Not in data/raw; not fetched.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="small">Totals: 11 loaded, 4 not held, 29 blocked (44 datasets).</p>
+
+  <h3>4.2 Held in data/raw but not modelled</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>File</th><th>Why it is not modelled yet</th></tr></thead>
+    <tbody>
+      <tr><td><code>gba_wards_2025/population_by_ac/</code> (33 PDFs, one per assembly constituency)</td><td>Ward-wise population not parsed. The 2011 ward population is already loaded from the ward KML; these PDFs could be used to check it.</td></tr>
+      <tr><td><code>morth_road_accidents/RA2023.pdf</code></td><td>Superseded: its 2023 figures are in the 2023 column of RA2025 Tables 5.1 and 5.6. The loader keeps the latest year only.</td></tr>
+      <tr><td>MoRTH RA2025 million-plus city tables (section 6)</td><td>City-level figures are not parsed. The text gives 5,459 accidents and 999 deaths for Bengaluru in 2025. Candidate for <code>city:bengaluru</code> once a parser is written and checked.</td></tr>
+      <tr><td><code>india_wris_groundwater/</code></td><td>Empty folder. No file downloaded.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>4.3 API key: DATAGOVIN_API_KEY or DATAGOVIN_API_KEY_B64</h3>
+  <p>The data.gov.in key is needed for the CPCB AQI feeds (<code>cpcb_aqi</code>, <code>cpcb_aqi_india</code>) and for <code>cwc_reservoirs</code>. It is free from your data.gov.in account page. The code reads it from the environment only and never prints the value. <code>run_all</code> shows just "set" or "not set".</p>
+  <ul>
+    <li><strong>Where to set it:</strong> a Windows user environment variable on your own machine. It is never stored in the repo, a file, a commit or a chat message.</li>
+    <li><strong>Plain key:</strong> <code>DATAGOVIN_API_KEY</code> (takes priority if both variables are set).</li>
+    <li><strong>Base64 form:</strong> <code>DATAGOVIN_API_KEY_B64</code> holds the base64 encoding of the key. Base64 is encoding, not encryption, so treat it as secret too.</li>
+  </ul>
+  <pre><code># PowerShell: set a plain key for your Windows user (replace YOUR_KEY_HERE with your own key, type it yourself)
+[Environment]::SetEnvironmentVariable("DATAGOVIN_API_KEY", "YOUR_KEY_HERE", "User")
+
+# PowerShell: produce the base64 form of your key locally, then set DATAGOVIN_API_KEY_B64 the same way
+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("YOUR_KEY_HERE"))
+
+# open a NEW terminal afterwards, then check without printing the key
+python -m ygg.run_all --skip-fetch</code></pre>
+  <p>The status line should read <code>DATAGOVIN_API_KEY: set</code>. If a key was ever pasted into a chat or a file, rotate it on data.gov.in.</p>
+
+  <h3>4.4 Browser download route for OpenCity files</h3>
+  <p>OpenCity returns 403 to scripts (a Cloudflare bot check). Do not work around it. Download each file in your own browser and save it into the folder the tool prints.</p>
+  <ol>
+    <li>Run <code>python -m ygg.fetch --links</code>. For each loaded dataset it prints the dataset page, the file-name pattern to look for, and the save folder.</li>
+    <li>Open the page in your browser and download the file.</li>
+    <li>Save it into <code>data/raw/&lt;dataset id&gt;/</code>. The folder is relative to the repo (or to <code>YGG_DATA</code> if you set it).</li>
+    <li>Run <code>python -m ygg.build</code> and read the build report.</li>
+  </ol>
+  <p>A manually saved file gets no <code>.source.json</code> provenance sidecar, because only the automatic fetch writes one. If you want provenance, keep a note of the page URL and download date beside the file.</p>
+  <p>Save folders for the OpenCity-hosted datasets that have loaders (a snapshot; <code>--links</code> is authoritative):</p>
+  <pre><code>data/raw/stormwater_drains/
+data/raw/tree_census/
+data/raw/police_stations/
+data/raw/police_outposts/
+data/raw/traffic_police_stations/
+data/raw/road_crashes/
+data/raw/bbmp_grievances/
+data/raw/udise_2024_25/
+data/raw/public_health_centres/</code></pre>
+
+  <h3>4.5 Automatic fetch</h3>
+  <p>The automatic route covers the OpenCity CKAN API (blocked by the bot check for most datasets) and the data.gov.in API (needs the key). The KSNDMC and other "official" hosts have no automatic downloader in <code>ygg/fetch.py</code>; for those, <code>fetch</code> reports "no automatic route" and the file must be placed by hand.</p>
+</section>
+
+<!-- 5 -->
+<section id="s5">
+  <h2>5. Commands and MCP server</h2>
+  <p>Run every command from the repo folder with the venv active and <code>PYTHONUTF8=1</code> set.</p>
+
+  <h3>5.1 run_all (the whole pipeline as far as the data allows)</h3>
+  <pre><code>python -m ygg.run_all
+python -m ygg.run_all --city bengaluru --cutoff 2025-01 --skip-fetch</code></pre>
+  <ul>
+    <li><strong>Stages:</strong> status (table of present or missing datasets), fetch (automatic downloads), build (only when the ward file is present), events (last 365 days of news, only when wards exist), gnn (training, only when event nodes exist).</li>
+    <li>Each stage ends as <code>done</code>, <code>skipped</code> (with a reason) or <code>blocked</code> (needs you, for example a manual download).</li>
+    <li><strong>Options:</strong> <code>--city</code> (default bengaluru), <code>--cutoff YYYY-MM</code> (default: 3 months before the latest event), <code>--skip-fetch</code> (do not try downloads).</li>
+    <li><strong>Exit code:</strong> 1 when any stage is blocked, otherwise 0.</li>
+    <li>Runs on CPU only. Bot checks and TLS errors are reported, never bypassed.</li>
+    <li>Console script: <code>yggdrasil-run</code>.</li>
+  </ul>
+
+  <h3>5.2 fetch</h3>
+  <pre><code>python -m ygg.fetch --links          # pages, file patterns and save folders for manual downloads
+python -m ygg.fetch                  # every loaded dataset, automatic route only
+python -m ygg.fetch cpcb_aqi         # one dataset</code></pre>
+  <p>Each file gets a <code>.source.json</code> sidecar with the dataset name, URL, licence and modified date. A failed dataset is reported as <code>FAIL</code> and the command continues.</p>
+
+  <h3>5.3 build</h3>
+  <pre><code>python -m ygg.build</code></pre>
+  <p>Writes <code>data/bengaluru.db</code> by default (set <code>YGG_DB</code> for another path; <code>YGG_DATA</code> changes the data folder). It prints a load report: rows matched and ward names that did not match. Government files rename columns and wards between releases, so the loaders accept several column spellings. Use a new database file to check a change cleanly. A local <code>data/bengaluru.db</code> exists in the working folder and is not in git.</p>
+
+  <h3>5.4 events (news labels)</h3>
+  <pre><code>python -m ygg.events 365                       # last 365 days, writes event nodes
+python -m ygg.events --print-queries --city delhi   # show the GDELT search terms only</code></pre>
+  <p>Collects headline metadata from the GDELT DOC API in 30-day windows (250 articles per window), with a request gap of about 6 seconds and back-off on HTTP 429. Article text is never stored. Results are cached under <code>data/raw/news/</code>. News events run only for Bengaluru, because placement is by ward name.</p>
+
+  <h3>5.5 gnn train (experimental)</h3>
+  <pre><code>python -m ygg.gnn train --db data/bengaluru.db --cutoff 2025-01 --event waterlogging --seed 0</code></pre>
+  <p>Refuses to run when the database has no event nodes or no ward nodes. The report is printed once and appended to <code>data/benchmark_log.jsonl</code>. Every output carries the disclaimer. Do not read the output as a result: the GNN has not been trained on real data (section 7).</p>
+
+  <h3>5.6 Tests</h3>
+  <pre><code>python -m pytest -q</code></pre>
+  <p>The tests use synthetic fixtures and small real-format samples in <code>tests/fixtures/</code>. Passing tests do not mean the real files load correctly.</p>
+
+  <h3>5.7 MCP server</h3>
+  <pre><code>python -m ygg.server          # stdio transport (for Claude Desktop or Claude Code)
+python -m ygg.server --http   # streamable HTTP transport
+yggdrasil-server              # console script, same as python -m ygg.server</code></pre>
+  <p>Point it at the built graph with <code>YGG_DB</code> (use an absolute path). The server opens the database read-only. Example Claude Desktop entry (<code>claude_desktop_config.json</code>), or add the same server with <code>claude mcp add</code> in Claude Code:</p>
+  <pre><code>{
+  "mcpServers": {
+    "yggdrasil": {
+      "command": "python",
+      "args": ["-m", "ygg.server"],
+      "env": { "YGG_DB": "C:/Users/hp/Desktop/yggdrasil/data/bengaluru.db" }
+    }
+  }
+}</code></pre>
+  <h3>5.8 MCP tools</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>list_datasets(theme)</code></td><td>Catalogue with publisher, licence, source URL, and whether loaded.</td></tr>
+      <tr><td><code>list_cities</code></td><td>Each city in the registry and whether ward data is loaded.</td></tr>
+      <tr><td><code>find(query, type)</code></td><td>Search places and facilities by name.</td></tr>
+      <tr><td><code>locate(lat, lon)</code></td><td>Ward, zone and corporation for a point, plus the nearest police, traffic police and health centre.</td></tr>
+      <tr><td><code>ward_profile(ward)</code></td><td>Everything about a ward, by name or number.</td></tr>
+      <tr><td><code>nearby(lat, lon, radius_m, type)</code></td><td>Features within a radius, nearest first.</td></tr>
+      <tr><td><code>neighbors(node_id, rel)</code></td><td>Raw graph edges in and out of a node.</td></tr>
+      <tr><td><code>rank_wards(metric, period)</code></td><td>Rank wards by any ward metric.</td></tr>
+      <tr><td><code>events(ward, event_type, since)</code></td><td>News-derived incidents with evidence links and corroboration.</td></tr>
+      <tr><td><code>sql(query)</code></td><td>Read-only SELECT over the tables.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="small">The server also exposes a schema resource, <code>ygg://schema</code>.</p>
+</section>
+
+<!-- 6 -->
+<section id="s6">
+  <h2>6. Graph model summary</h2>
+  <p>A SQLite property graph with tables <code>nodes</code>, <code>edges</code>, <code>metrics</code> and <code>datasets</code>. Geometry is WKT in WGS84. Metrics carry a period, for example <code>population/2011</code>, <code>trees/2025-07</code> or <code>grievances/2023</code>. Full definitions, units and sources are in <code>docs/graph-model.md</code>.</p>
+  <p>Totals from the 2026-12-21 build: <strong>2113 nodes, 4186 edges, 17915 metric values, 45 dataset provenance rows.</strong></p>
+
+  <h3>6.1 Node types (count in this build)</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>Type</th><th>Count</th><th>Created by</th></tr></thead>
+    <tbody>
+      <tr><td><code>district</code></td><td class="num">640</td><td>Census 2011 district tables</td></tr>
+      <tr><td><code>aqi_station</code></td><td class="num">572</td><td>CPCB feeds (cpcb_aqi, cpcb_aqi_india)</td></tr>
+      <tr><td><code>rain_gauge</code></td><td class="num">401</td><td>KSNDMC rainfall</td></tr>
+      <tr><td><code>ward</code></td><td class="num">369</td><td>GBA wards 2025</td></tr>
+      <tr><td><code>weather_station</code></td><td class="num">53</td><td>KSNDMC weather</td></tr>
+      <tr><td><code>state</code></td><td class="num">36</td><td>Registry and LGD directory (28 states, 8 UTs)</td></tr>
+      <tr><td><code>city</code></td><td class="num">27</td><td>Registry (not a government dataset)</td></tr>
+      <tr><td><code>zone</code></td><td class="num">10</td><td>GBA zones 2025</td></tr>
+      <tr><td><code>corporation</code></td><td class="num">5</td><td>GBA corporations 2025</td></tr>
+      <tr><td colspan="2"><strong>Total</strong></td><td class="num"><strong>2113</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Defined in the schema but with no data in this build: <code>drain</code>, <code>police_station</code>, <code>police_outpost</code>, <code>traffic_police_station</code>, <code>school</code>, <code>health_centre</code>, and <code>event</code> (no news run yet).</p>
+
+  <h3>6.2 Edge types (count in this build)</h3>
+  <div class="tw">
+  <table>
+    <thead><tr><th>Relation</th><th>From to</th><th>Properties</th><th>Count</th></tr></thead>
+    <tbody>
+      <tr><td><code>ADJACENT_TO</code></td><td>ward to ward</td><td><code>shared_boundary_m</code></td><td class="num">2180</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>district to state</td><td>none</td><td class="num">640</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>aqi_station to state</td><td>none</td><td class="num">380</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>ward to corporation</td><td><code>method</code></td><td class="num">369</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>ward to zone</td><td><code>method</code></td><td class="num">369</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>aqi_station to city</td><td>none</td><td class="num">192</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>city to state</td><td>none</td><td class="num">27</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>city to district</td><td><code>method</code> = name</td><td class="num">21</td></tr>
+      <tr><td><code>LOCATED_IN</code></td><td>aqi_station to ward</td><td>none</td><td class="num">8</td></tr>
+      <tr><td><code>CROSSES</code></td><td>drain to ward</td><td><code>length_m</code></td><td class="num">0 (loader exists)</td></tr>
+      <tr><td><code>OCCURRED_IN</code></td><td>event to ward</td><td><code>date</code></td><td class="num">0 (no news run)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="small">Ward ids follow <code>ward:&lt;corporation slug&gt;-&lt;ward no&gt;</code>, with fallbacks <code>ward:&lt;no&gt;</code> or <code>ward:&lt;slug of name&gt;</code> when fields are missing. Note the README graph diagram is a partial sketch; this table is the reference.</p>
+
+  <h3>6.3 Main metric families</h3>
+  <ul>
+    <li><strong>Census 2011</strong> (state, district, ward): population, sex split, SC and ST, 0-6, literacy rate 7+ (derived), households, workers, density per km&sup2; ward population and density from the ward KML.</li>
+    <li><strong>MoRTH 2025</strong> (state): <code>road_accidents</code>, <code>road_accident_deaths</code>.</li>
+    <li><strong>UDISE+ 2024-25</strong> (state): schools, enrolments, teachers, pupil-teacher ratio, zero-enrolment schools.</li>
+    <li><strong>CPCB AQI</strong> (aqi_station): <code>aqi:&lt;pollutant&gt;</code> per snapshot hour. The feed has no unit field; units are not checked against the feed.</li>
+    <li><strong>KSNDMC</strong>: <code>rain_mm</code> per gauge per day; <code>tmax</code> and <code>tmin</code> per station per day (Celsius assumed).</li>
+    <li><strong>Defined but not held:</strong> <code>trees</code>, <code>trees_per_km2</code>, <code>count_&lt;type&gt;</code>, <code>drain_length_m_&lt;class&gt;</code>, <code>grievances</code>, <code>grievances:&lt;category&gt;</code>, <code>crashes_total</code>, <code>crashes_fatal</code>, <code>crash_deaths</code>.</li>
+  </ul>
+  <p>Spot checks against the source text were recorded for Karnataka road accidents (43,141 in 2025), Karnataka road deaths (12,343), Karnataka schools (74,859) and Bengaluru district population (9,621,551) in <code>docs/graph-model.md</code>.</p>
+</section>
+
+<!-- 7 -->
+<section id="s7">
+  <h2>7. Labels and evaluation</h2>
+  <div class="callout">
+    <strong>Status: the GNN has NOT been trained on real data yet.</strong>
+    It has been checked only on synthetic fixtures in <code>tests/test_gnn.py</code>. There are no real results, and no accuracy claim is made. The benchmark has not produced real scores either, because the news pipeline has not run on real data (GDELT returned 429 in the cloud workspace) and there are no event nodes yet. The <code>gnn</code> stage of <code>run_all</code> will skip until events exist.
+  </div>
+
+  <h3>7.1 How the labels are built</h3>
+  <ol>
+    <li><strong>Collect.</strong> Headline metadata (title, URL, date, outlet) from GDELT, plus optional RSS feeds. Article text is never stored.</li>
+    <li><strong>Extract.</strong> Event type from a keyword lexicon: waterlogging, tree fall, air quality, heat, water shortage (first match wins). Ward from the ward-name gazetteer; the longest name wins, so "HSR Layout" beats "Layout".</li>
+    <li><strong>Deduplicate.</strong> Stories of the same type in the same ward within 2 days become one event node. Every article is kept as evidence (up to 25 per event).</li>
+    <li><strong>Corroborate.</strong> For waterlogging, an official signal is a BBMP grievance in the same ward and month whose category mentions storm water, drain or flood. Corroborated events get a weight of at least 0.8.</li>
+    <li><strong>Weight.</strong> <code>label_weight = min(1, evidence &times; min(1.5, sqrt(median coverage / ward coverage)))</code>, where evidence is <code>1 - exp(-0.7 &times; outlets)</code> (or at least 0.8 if corroborated). Wards that the media cover heavily are down-weighted so the model does not learn that flooding happens where journalists are.</li>
+  </ol>
+  <p>Labels are ward by month, and each ward-month keeps the highest weight of its events of that type.</p>
+
+  <h3>7.2 Model inputs and leakage rules</h3>
+  <ul>
+    <li>Inputs for period P use only labels and grievances from periods strictly before P. The label is the same month one year earlier (own value and the mean over neighbouring wards). Grievances are the whole previous year.</li>
+    <li>The month enters as sine and cosine.</li>
+    <li>Static ward features are z-scored log values of drain length, counts, tree density and population density, with a missing-value mask column for each.</li>
+  </ul>
+
+  <h3>7.3 Model and training</h3>
+  <ul>
+    <li>Two graph convolution layers (hidden size 32, dropout 0.3) on the ward graph with <code>ADJACENT_TO</code> edges, row-normalised with self loops. Plain PyTorch, no torch_geometric.</li>
+    <li>Weighted binary cross-entropy (positives weighted by label weight). Adam, learning rate 0.01, weight decay 5e-4, up to 200 epochs, early stopping with patience 20.</li>
+    <li>Temporal split: train periods before the cutoff, test periods from the cutoff on. Early stopping and Platt scaling use only the last 20 percent of the train periods, never the test set.</li>
+    <li>Platt scaling (a and b fitted on the validation slice) turns scores into calibrated probabilities.</li>
+  </ul>
+
+  <h3>7.4 How evaluation works (<code>ygg/benchmark.py</code>)</h3>
+  <ul>
+    <li><strong>Temporal split</strong> as above; the test set is scored once per run.</li>
+    <li><strong>Zone hold-out.</strong> <code>zone_holdout()</code> holds out whole zones or corporations for spatial validation. It is a helper; the training command does not call it yet.</li>
+    <li><strong>Metrics.</strong> Weighted AUC, Brier score, calibration error (ECE, 10 bins), precision at 10. Results are also reported per zone.</li>
+    <li><strong>Persistence baseline.</strong> "The same ward had an event in the same month last year." A model must beat it.</li>
+    <li><strong>Ship rule.</strong> The model is not recommended if it does not beat the persistence baseline, if ECE is above 0.10, if its weighted AUC is more than 0.15 above the worst zone (uneven across zones), or if the test set has been scored more than three times.</li>
+    <li><strong>Test-set view log.</strong> Each scoring of a test set is appended to <code>data/benchmark_log.jsonl</code> with a digest of the test periods. Repeated peeking shows up as a rising view count and blocks shipping after three views.</li>
+  </ul>
+  <p class="small">Every report carries the disclaimer, and it points to IMD, KSNDMC and GBA for official warnings.</p>
+</section>
+
+<!-- 8 -->
+<section id="s8">
+  <h2>8. Scheduled collection (proposed, not yet configured)</h2>
+  <div class="callout">
+    <strong>Nothing here is set up.</strong> No scheduled task exists yet. This section records the plan so it can be configured on your machine later.
+  </div>
+  <ul>
+    <li><strong>Hourly CPCB AQI snapshots.</strong> Proposed: run <code>python -m ygg.fetch cpcb_aqi</code> every hour. It needs <code>DATAGOVIN_API_KEY</code> (or the base64 form) in the user environment, and writes a timestamped <code>records-YYYYMMDDTHHMM.json</code> each run, which builds the history the AQI forecast needs. On Windows the natural tool is Task Scheduler, with the venv's Python and the repo folder as the working directory.</li>
+    <li><strong>Daily KSNDMC snapshots.</strong> Proposed, but blocked for now: <code>ygg/fetch.py</code> has no automatic downloader for KSNDMC (it handles only the OpenCity and data.gov.in hosts). A downloader has to be written and checked first, or the files placed by hand.</li>
+    <li><strong>Before scheduling anything:</strong> confirm the CPCB feed returns data with your key, keep the run short, and check the output files appear in <code>data/raw/cpcb_aqi/</code>. Keep the key out of the scheduled command line.</li>
+  </ul>
+</section>
+
+<!-- 9 -->
+<section id="s9">
+  <h2>9. Troubleshooting</h2>
+  <div class="tw">
+  <table>
+    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td><code>HTTP Error 403</code> from OpenCity, or <code>needs manual download</code> with "bot check"</td><td>Cloudflare bot check that refuses scripted access.</td><td>Do not bypass it. Run <code>python -m ygg.fetch --links</code>, download in a browser, save into the printed folder, then <code>python -m ygg.build</code>.</td></tr>
+      <tr><td>TLS error or expired certificate (for example kgis.ksrsac.in in the handoff notes)</td><td>The site's certificate is expired or the server resets TLS.</td><td>Do not turn off certificate checks. Report it as blocked, retry later, or use the manual browser route. <code>run_all</code> labels it "TLS error".</td></tr>
+      <tr><td><code>py -3.12</code> fails, or the venv points at a missing Python313 path</td><td>Stale py launcher or an uninstalled Python. Venv launchers record the Python that created them.</td><td>Run <code>py -0p</code> to list real installs. Use the full path to the 3.12 python.exe, delete <code>.venv</code> and recreate it, then <code>pip install -e ".[dev,gnn,national]"</code> again.</td></tr>
+      <tr><td><code>yggdrasil-server</code> or <code>pytest</code> launcher fails after the Python was moved or removed</td><td>Script launchers in <code>.venv\Scripts</code> point at the old interpreter.</td><td>Recreate the venv as above. Check <code>.venv</code> is active (the prompt shows it) before using <code>pip</code>.</td></tr>
+      <tr><td>Garbled or failing non-ASCII output, or a UnicodeEncodeError</td><td>Windows console codepage.</td><td>Set <code>PYTHONUTF8=1</code> (section 3.2). <code>run_all</code> already replaces characters the console cannot print.</td></tr>
+      <tr><td>Ward names not matched in the build report</td><td>Government files rename wards and columns between releases.</td><td>Read the unmatched list, compare with the GBA file's spelling, and fix the loader alias with a test. The loaders accept several column spellings. Ward ids are <code>ward:&lt;corporation slug&gt;-&lt;ward no&gt;</code>; a fallback id like <code>ward:&lt;no&gt;</code> means a field was missing, so check the file.</td></tr>
+      <tr><td><code>gnn</code> refuses to run, or the stage is skipped with "no event nodes"</td><td>No news events in the graph yet.</td><td>Run <code>python -m ygg.events 365</code> first. Expected until the news pipeline runs on real data.</td></tr>
+      <tr><td>GDELT 429 (too many requests)</td><td>The free GDELT API allows one request every 5 seconds, and the cloud workspace was rate limited.</td><td>Wait and rerun later. The collector backs off, and the <code>events</code> stage is skipped rather than crashing. The cache under <code>data/raw/news/</code> avoids refetching.</td></tr>
+      <tr><td><code>run_all</code> exits with code 1</td><td>A stage is blocked, usually a manual download.</td><td>Read the Summary block. Exit code 1 is expected while OpenCity files are missing.</td></tr>
+      <tr><td>Torch reports CUDA available</td><td>A CUDA build of torch is installed.</td><td>Reinstall the CPU build (section 3.4). The project never calls CUDA regardless.</td></tr>
+      <tr><td>Stale name in an import or error (blrgraph, opengnn)</td><td>The package was renamed twice (blrgraph, then opengnn, then ygg).</td><td>Search the repo for the old name and replace it with <code>ygg</code>.</td></tr>
+      <tr><td>Editing <code>pyproject.toml</code> with sed broke the scripts list</td><td>A bulk sed once emptied <code>[project.scripts]</code>.</td><td>Edit config files by hand. The scripts <code>yggdrasil-server</code> and <code>yggdrasil-run</code> must both be present.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Shapely note: use <code>shapely.transform</code>, not the deprecated <code>shapely.ops.transform</code>.</p>
+</section>
+
+<!-- 10 -->
+<section id="s10">
+  <h2>10. Roadmap and open items</h2>
+  <p>These are the honest gaps as of 2026-12-21. Nothing below is claimed as done.</p>
+  <ul>
+    <li><strong>OpenCity datasets missing.</strong> 29 catalogue datasets are blocked, most by the OpenCity bot check. Among them are drains, police, tree census, grievances, road crashes, Bengaluru school profiles, health centres, budgets, property tax, slums and births and deaths. Their loaders exist for some, but no files are held, so the ward-level graph is much thinner than the README suggests.</li>
+    <li><strong>README wording.</strong> The README's "loaded into the graph today" table lists stormwater drains, police stations, tree census, grievances, road crashes, schools and health centres. The 2026-12-21 build did not load them, because the files are not held. The README needs correcting.</li>
+    <li><strong>News events not run on real data.</strong> GDELT returned 429 in the cloud workspace. No event labels exist yet.</li>
+    <li><strong>GNN untrained.</strong> Only synthetic-fixture checks exist. The benchmark has not been run on real labels.</li>
+    <li><strong>Impact chains not built.</strong> The plan is a layer where confidence compounds down each link, so long chains show lower confidence, ending at mandi prices, waterlogging, heat and water alerts. Nothing is written yet.</li>
+    <li><strong>Held files not modelled.</strong> Population PDFs by assembly constituency, the MoRTH city tables (Bengaluru included), and RA2023 (superseded).</li>
+    <li><strong>Not held.</strong> IMD district rainfall, NFHS fact sheets, Bhuvan administrative boundaries, AMRUT and Smart Cities data.</li>
+    <li><strong>Empty folder.</strong> India-WRIS groundwater has no file and no loader.</li>
+    <li><strong>No automatic downloader for KSNDMC</strong>, and no scheduled collection (section 8).</li>
+    <li><strong>Licences.</strong> Several catalogue sources are recorded with licence "not stated". Check <code>list_datasets</code> and verify each licence before any public release.</li>
+    <li><strong>Repository visibility.</strong> The owner wants the GitHub repository private. Verify this before pushing new data files or docs.</li>
+    <li><strong>Data in git.</strong> Datasets are meant to stay out of git unless they are small enough and the owner decides to attach them. Confirm <code>data/</code> and <code>*.db</code> are ignored before committing.</li>
+    <li><strong>Unverified units.</strong> CPCB pollutant units and KSNDMC temperature units are assumed, not checked against the feeds.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>Source of truth: README.md, Yggdrasil-handoff.txt, docs/graph-model.md, and the code under ygg/. This runbook summarises them and does not add facts. Curated by AI so take it with a pinch of salt.</p>
+</footer>
+
+</div>
+</body>
+</html>

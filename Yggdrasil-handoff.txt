@@ -1,0 +1,167 @@
+YGGDRASIL - HANDOFF FOR CLAUDE CODE
+Exported 2026-12-21. Read this first, then continue the build and test it.
+Repo: https://github.com/mrchaos10/yggdrasil (branch main; user wants it PRIVATE - verify)
+Local path on user's PC (Windows): C:\Users\hp\Desktop\yggdrasil  (unzipped from yggdrasil.zip)
+
+=====================================================================
+1. WHAT WE ARE BUILDING
+=====================================================================
+Yggdrasil: a graph of publicly available Bengaluru datasets, exposed as an MCP
+server so anyone who wants to understand Bengaluru can query it quickly. On top
+of the graph, a graph neural network (GNN) predicts useful things early
+(waterlogging, heat, AQI, mandi prices, water alerts) and pushes them out.
+Every prediction MUST carry the disclaimer:
+    "curated by AI so take it with a pinch of salt"
+
+Owner: Varadharajan (Bengaluru). Started as a backup-income idea; now an
+open-source (MIT) project. Package/pip name: yggdrasil-graph; module: ygg;
+MCP server name: yggdrasil; console script: yggdrasil-server = ygg.server:main.
+
+=====================================================================
+2. HARD CONSTRAINTS FROM THE USER (preserve verbatim in spirit)
+=====================================================================
+- "No GitHub hosted datasets they could be fake - rely on govt exposed datasets"
+  -> Use only government portals (data.opencity.in, data.gov.in / api.data.gov.in,
+     KGIS/KSRSAC, CPCB, etc.). OpenCity copies count ONLY if the source field
+     names a government body.
+- "do not use some nonsense scam websites" -> no random sites.
+- Disclaimer on all AI output: "curated by ai so take it with a pinch of salt".
+- Benchmark/QA derived relationships and GNN outputs against news articles, but
+  "make sure not to overtune them and make it biased".
+- Out of scope (declined, keep declined): CCTV/face identification or private
+  camera scraping (Aadhaar Act / DPDP Act); person nodes in the graph; stock
+  price predictions (SEBI rules); tsunami/earthquake prediction.
+  Impact chains should end at mandi prices, waterlogging, heat, water alerts.
+- Keep this project fully separate from the user's employer (no employer
+  laptop/accounts/hours).
+- Never ask the user to paste secrets (e.g. DATAGOVIN_API_KEY) in chat; he sets
+  it as an environment variable on his own machine.
+
+=====================================================================
+3. CURRENT STATE
+=====================================================================
+Done (verified on SYNTHETIC fixtures only): 5 pytest tests pass in the cloud
+workspace; fresh-venv `pip install .` works; `yggdrasil-server` entry exists.
+7 commits pushed to GitHub main (HEAD aafc751 "Restore yggdrasil-server entry point").
+
+NOT done / never verified:
+- NO real government data has been downloaded or loaded yet. The cloud workspace
+  was blocked: OpenCity is behind a Cloudflare bot check (403), kgis.ksrsac.in
+  resets TLS, data.gov.in needs the user's personal API key.
+  -> Loaders' column names and ward-name matching are UNVERIFIED against real files.
+- News pipeline (GDELT) never ran on real data (429 rate limit from the shared
+  workspace; GDELT allows 1 request per 5 s).
+- No GNN has been written yet. Benchmark code exists but has not run on real data.
+- Last attempt on the user's PC failed: `py -3 -m venv .venv` pointed at a
+  non-existent Python313 path (stale py launcher). Nothing was created. The user
+  is installing Git for Windows, Python 3.12, Node, and Claude Code, and will run
+  Claude Code from Git Bash inside the yggdrasil folder.
+
+=====================================================================
+4. FIRST STEPS FOR CLAUDE CODE (in order)
+=====================================================================
+1. Create venv with Python 3.12 (use `py -3.12 -m venv .venv` or the full path),
+   `pip install -e ".[dev]"`, run `pytest -q`. All 5 tests should pass.
+2. Run `python -m ygg.fetch --links` to see dataset page URLs; then
+   `python -m ygg.fetch` to download into data/raw/<dataset>/ (YGG_DATA env,
+   default `data`). If OpenCity returns 403 from the user's machine, tell him
+   which files failed; he downloads them in a browser into data/raw/<dataset>/.
+   Do NOT try to bypass the bot check.
+3. Run `python -m ygg.build` (YGG_DB env for the sqlite path). Read the report,
+   fix loader column-name / ward-name mismatches against the real files, add
+   tests for each fix, commit.
+4. Smoke-test the MCP server (`python -m ygg.server`, and `--http`) with the
+   tools below against the real graph (e.g. locate a known Bengaluru lat/lon,
+   ward_profile, rank_wards, nearby).
+5. Run `python -m ygg.events 365` (news events) once wards are loaded; respect
+   GDELT rate limits. Then run the benchmark (ygg/benchmark.py).
+6. Build the GNN (see section 7), then the impact-chain layer.
+7. Commit and push to main regularly. Keep data/, *.db, .env out of git.
+
+=====================================================================
+5. ARCHITECTURE
+=====================================================================
+Storage: SQLite property graph (single file). Tables: nodes, edges, metrics,
+datasets. Geometry stored as WKT (WGS84) with bbox columns. Local metric
+projection centred on Bengaluru (LAT0 12.97, LON0 77.59) for areas/lengths;
+haversine for distances. No separate graph DB. Upgrade path documented:
+PostgreSQL + PostGIS + Apache AGE (Neo4j Community is GPLv3 - noted).
+
+Node types: ward, corporation, zone, drain, police_station, police_outpost,
+traffic_police_station, school, health_centre, aqi_station, event.
+Edge types: LOCATED_IN, CROSSES (drain->ward, length_m), ADJACENT_TO
+(ward<->ward, shared_boundary_m), OCCURRED_IN (event->ward).
+
+Libraries: Shapely 2.x (STRtree, shapely.transform), own KML/KMZ parser
+(ElementTree), CSV reader with column-name candidate matching (`pick`).
+MCP Python SDK 2.x: `from mcp.server.mcpserver import MCPServer`
+(mcp.server.fastmcp no longer exists); `mcp.run("stdio" | "streamable-http")`.
+
+Files (tracked): .gitignore, LICENSE (MIT, Varadharajan Raghavendran 2026),
+README.md, pyproject.toml, tests/test_pipeline.py, tests/test_events_benchmark.py,
+ygg/{__init__,benchmark,build,catalog,events,fetch,readers,server,store}.py
+
+- catalog.py: ~33 government datasets (id, title, publisher, host
+  opencity|datagovin|official, CKAN slug, theme, formats, licence,
+  resource_match regex, loader name, notes) + EXCLUDED list. Datasets WITH loaders:
+  gba_wards_2025, gba_corporations_2025, gba_zones_2025, stormwater_drains,
+  police_stations, police_outposts, traffic_police_stations, tree_census,
+  cpcb_aqi (data.gov.in resource 3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69),
+  road_crashes, bbmp_grievances, udise_2024_25 (schools), public_health_centres.
+- fetch.py: CKAN resolution (package_show/package_search), download with
+  .source.json provenance; fetch_datagovin needs env DATAGOVIN_API_KEY and writes
+  timestamped records-<stamp>.json (builds AQI history); --links flag.
+- readers.py: read_kml (.kmz, ExtendedData, SimpleData, HTML-table descriptions),
+  read_csv (gz ok), pick.
+- store.py: Graph class (SQLite schema, add_node/add_edge/set_metric/
+  record_dataset), to_metres, haversine_m, norm, slug.
+- build.py: loaders; grievances stored per MONTH as metric
+  grievances:<category> with period YYYY-MM plus yearly totals; env YGG_DB, YGG_DATA.
+- server.py MCP tools: list_datasets, find, locate, ward_profile, nearby,
+  neighbors, rank_wards, events, sql (read-only SELECT guard); resource ygg://schema.
+- events.py: GDELT DOC API (30-day windows, throttle, 429 backoff), RSS parser,
+  keyword event lexicon, ward gazetteer (longest-name-wins), dedupe within 2-day
+  window, corroboration by same-ward-same-month official grievances, label
+  weights that penalise heavily covered wards; CLI `python -m ygg.events 365`.
+- benchmark.py: weighted AUC, Brier, ECE calibration, precision@k, per-zone
+  metrics, persistence baseline ("same month last year"), zone hold-out,
+  test-set-view log (>3 views => "don't ship"). Report includes the disclaimer.
+
+Remaining catalogue datasets WITHOUT loaders: budgets, property tax, toilets,
+slums, rainfall, groundwater, BESCOM EV, aviation, BMTC/BMRCL GTFS, Vahan, etc.
+
+=====================================================================
+6. KNOWN GOTCHAS
+=====================================================================
+- pyproject [project.scripts] was once emptied by a bad sed; it is restored.
+  Don't bulk-sed config files.
+- Shapely: use shapely.transform, not shapely.ops.transform (deprecated).
+- Test fix earlier: nearby() can return a drain at 0 m first; filter by type.
+- Package was renamed blrgraph -> opengnn -> ygg; grep for stale names.
+- Windows: set PYTHONUTF8=1 in the shell before running Python.
+- Don't download datasets from GitHub repos (user rejects them as unreliable).
+
+=====================================================================
+7. ROADMAP (what "complete" means)
+=====================================================================
+a) Real graph loaded from government data, loaders corrected, tests added.
+b) Export graph to PyTorch Geometric (node features from metrics; edges as above).
+c) GNN tasks, each with calibrated probabilities + the disclaimer:
+   1. Ward waterlogging risk (labels from news events + official grievances).
+   2. 24h AQI forecast per CPCB station (needs hourly snapshots - set up a
+      scheduled fetch on the user's machine using his DATAGOVIN_API_KEY).
+   3. Heat-exposure index per ward.
+d) "Impact chain" layer with per-link confidence that COMPOUNDS down the chain
+   (so long chains show honestly lower confidence); end chains at mandi prices,
+   waterlogging, heat, water alerts - never stock prices.
+e) Benchmark vs news with: coverage normalisation, dedupe, official-record
+   corroboration, temporal split, zone hold-out, calibration, persistence
+   baseline, test-set peek logging. Avoid over-tuning and biased labels
+   (heavily covered wards get lower label weight).
+f) Update README and push; verify the repo is private.
+
+=====================================================================
+8. OTHER OPEN ITEMS (unrelated to the build; for the user, not Claude Code)
+=====================================================================
+- Pending his yes: save a Baeldung re-application email as a Gmail draft.
+- Read his employer's outside-activities policy before any paid side work.

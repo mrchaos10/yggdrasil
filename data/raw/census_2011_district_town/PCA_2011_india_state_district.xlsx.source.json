@@ -1,0 +1,10 @@
+{
+  "dataset_id": "census_2011_district_town",
+  "file": "PCA_2011_india_state_district.xlsx",
+  "url": "https://censusindia.gov.in/nada/index.php/catalog/6191/download/9268/DDW_PCA0000_2011_Indiastatedist.xlsx",
+  "publisher": "Office of the Registrar General and Census Commissioner, India (via NADA catalogue)",
+  "retrieved_utc": "2026-12-21T14:16:44Z",
+  "licence": "check source (Government of India, Census 2011 public tables)",
+  "bytes": 1376414,
+  "user_agent": "yggdrasil-graph/0.1"
+}
