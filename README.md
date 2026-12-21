@@ -1,4 +1,6 @@
-# Bengaluru Graph
+# open-GNN
+
+Open data graph for Indian cities, starting with Bengaluru, built for graph-neural-network inference.
 
 A knowledge graph of Bengaluru built **only from government-published open data**, exposed as an
 MCP server so anyone (or any AI assistant) can ask questions like:
@@ -16,7 +18,7 @@ MCP server so anyone (or any AI assistant) can ask questions like:
 - Original publisher must be a government body (GBA/BBMP, KSRSAC, Karnataka State Police,
   Bengaluru Traffic Police, CPCB, Ministry of Education, …).
 - Copies on [OpenCity](https://data.opencity.in) are used only when their source names a government body.
-- Research/NGO maps and community GitHub extracts are excluded (see `EXCLUDED` in `blrgraph/catalog.py`).
+- Research/NGO maps and community GitHub extracts are excluded (see `EXCLUDED` in `opengnn/catalog.py`).
 - Places and public facilities only. **No data about individuals**, no person nodes.
 
 Every dataset's publisher, licence and download URL is stored in the `datasets` table
@@ -24,7 +26,7 @@ Every dataset's publisher, licence and download URL is stored in the `datasets` 
 
 ## Datasets
 
-`blrgraph/catalog.py` lists 30+ government datasets for Bengaluru. Loaded into the graph today:
+`opengnn/catalog.py` lists 30+ government datasets for Bengaluru. Loaded into the graph today:
 
 | Dataset | Publisher | Becomes |
 |---|---|---|
@@ -60,10 +62,10 @@ Metrics carry a `period` (e.g. `population/2011`, `trees/2025-07`, `grievances/2
 python -m venv .venv && source .venv/bin/activate
 pip install -e .
 
-python -m blrgraph.fetch                  # download loaded datasets from OpenCity / data.gov.in
+python -m opengnn.fetch                  # download loaded datasets from OpenCity / data.gov.in
 export DATAGOVIN_API_KEY=...              # optional: free key from data.gov.in for CPCB AQI
-python -m blrgraph.fetch cpcb_aqi         # run hourly (cron) to build AQI history
-python -m blrgraph.build                  # builds data/bengaluru.db and prints a load report
+python -m opengnn.fetch cpcb_aqi         # run hourly (cron) to build AQI history
+python -m opengnn.build                  # builds data/bengaluru.db and prints a load report
 python -m pytest -q                       # synthetic end-to-end test
 ```
 
@@ -77,16 +79,16 @@ Claude Desktop (`claude_desktop_config.json`) or Claude Code (`claude mcp add`):
 ```json
 {
   "mcpServers": {
-    "bengaluru-graph": {
+    "open-gnn": {
       "command": "python",
-      "args": ["-m", "blrgraph.server"],
-      "env": { "BLRGRAPH_DB": "/absolute/path/to/data/bengaluru.db" }
+      "args": ["-m", "opengnn.server"],
+      "env": { "OPENGNN_DB": "/absolute/path/to/data/bengaluru.db" }
     }
   }
 }
 ```
 
-`python -m blrgraph.server --http` serves the same tools over streamable HTTP.
+`python -m opengnn.server --http` serves the same tools over streamable HTTP.
 
 ### Tools
 

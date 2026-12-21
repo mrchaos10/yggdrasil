@@ -1,7 +1,7 @@
 """MCP server: ask questions about Bengaluru from government open data.
 
-Run:  python -m blrgraph.server            (stdio, for Claude Desktop / Claude Code)
-      python -m blrgraph.server --http     (streamable HTTP on :8000)
+Run:  python -m opengnn.server            (stdio, for Claude Desktop / Claude Code)
+      python -m opengnn.server --http     (streamable HTTP on :8000)
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from .catalog import CATALOG, EXCLUDED
 from .store import haversine_m, norm, to_metres
 from shapely import wkt as shapely_wkt
 
-DB = os.environ.get("BLRGRAPH_DB", str(Path(os.environ.get("BLRGRAPH_DATA", "data")) / "bengaluru.db"))
+DB = os.environ.get("OPENGNN_DB", str(Path(os.environ.get("OPENGNN_DATA", "data")) / "bengaluru.db"))
 
 INSTRUCTIONS = """Bengaluru open-data graph built only from government-published datasets
 (GBA/BBMP, KSRSAC, Karnataka State Police, Bengaluru Traffic Police, CPCB, UDISE+...).
@@ -32,12 +32,12 @@ Metrics live per node with a period (e.g. population 2011, trees 2025-07, grieva
 Always cite the dataset and period returned with a number. Data describes places and
 public facilities only; there is no data about individuals."""
 
-mcp = MCPServer("bengaluru-graph", instructions=INSTRUCTIONS)
+mcp = MCPServer("open-gnn", instructions=INSTRUCTIONS)
 
 
 def _db() -> sqlite3.Connection:
     if not Path(DB).exists():
-        raise RuntimeError(f"Graph database not found at {DB}. Run: python -m blrgraph.fetch && python -m blrgraph.build")
+        raise RuntimeError(f"Graph database not found at {DB}. Run: python -m opengnn.fetch && python -m opengnn.build")
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     return con
@@ -246,7 +246,7 @@ def sql(query: str, limit: int = 200) -> dict:
     return {"columns": cols, "rows": rows}
 
 
-@mcp.resource("blrgraph://schema")
+@mcp.resource("opengnn://schema")
 def schema() -> str:
     """Graph schema and the node/edge types present."""
     con = _db()
